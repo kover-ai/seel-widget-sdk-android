@@ -142,6 +142,11 @@ mavenPublishing {
     }
 }
 
+// A release must not ship a dependency that blocks host upgrades or lowers the gson floor.
+tasks.matching { it.name == 'check' || it.name.startsWith('publish') }.configureEach {
+    dependsOn rootProject.tasks.named('verifyPublishedDependencies')
+}
+
 signing {
     if (project.hasProperty("signingInMemoryKey")) {
         useInMemoryPgpKeys(

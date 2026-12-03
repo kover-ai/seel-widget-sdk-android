@@ -14,6 +14,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.seel.widget.core.SeelClient
 import com.seel.widget.core.SeelEnvironment
 import com.seel.widget.models.QuotesRequest
+import com.seel.widget.models.QuotesResponse
+import com.seel.widget.network.NetworkError
 import com.seel.widget.network.SeelApiClient
 import com.seel.widget.ui.SeelSwitch
 import okhttp3.mockwebserver.Dispatcher
@@ -31,6 +33,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -41,12 +45,17 @@ class SeelWFPWidgetTest {
 
     private val server = MockWebServer()
     @Volatile private var rejectQuotes = false
+    @Volatile private var failQuotes = false
+    @Volatile private var holdQuotes: CountDownLatch? = null
 
     @Before
     fun setUp() {
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest) =
-                MockResponse().setBody(if (rejectQuotes) REJECTED_QUOTE else ACCEPTED_QUOTE)
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                holdQuotes?.await(5, TimeUnit.SECONDS) == false -> MockResponse().setResponseCode(504)
+                failQuotes -> MockResponse().setResponseCode(400)
+                else -> MockResponse().setBody(if (rejectQuotes) REJECTED_QUOTE else ACCEPTED_QUOTE)
+            }
         }
         server.start()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -71,7 +80,8 @@ class SeelWFPWidgetTest {
             SeelWFPWidget(
                 quote = quoteFor(cartId),
                 optedIn = true,
-                onOptedInChange = { on, _ -> reported = on },
+                onOptedInChange = {},
+                onCoverageChange = { covered, _ -> reported = covered },
             )
         }
         awaitUntil { reported == true }
@@ -94,7 +104,8 @@ class SeelWFPWidgetTest {
             SeelWFPWidget(
                 quote = quoteFor("cart_1"),
                 optedIn = optedIn,
-                onOptedInChange = { on, quote -> optedIn = on; loaded = loaded || quote != null },
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
             )
         }
         awaitUntil { loaded }
@@ -114,7 +125,8 @@ class SeelWFPWidgetTest {
             SeelWFPWidget(
                 quote = quoteFor("cart_1"),
                 optedIn = optedIn,
-                onOptedInChange = { on, quote -> optedIn = on; loaded = loaded || quote != null },
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
             )
         }
         awaitUntil { loaded }
@@ -141,9 +153,9 @@ class SeelWFPWidgetTest {
             SeelWFPWidget(
                 quote = quoteFor("cart_1"),
                 optedIn = optedIn,
-                onOptedInChange = { on, quote ->
-                    optedIn = on
-                    reported = on
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { covered, quote ->
+                    reported = covered
                     if (quote != null) lastQuoteSeen = server.requestCount
                 },
             )
@@ -164,21 +176,127 @@ class SeelWFPWidgetTest {
         rejectQuotes = true
         var cartId by mutableStateOf("cart_1")
         var optedIn by mutableStateOf(true)
-        var reports = mutableListOf<Boolean>()
+        val reports = mutableListOf<Boolean>()
         rule.setContent {
             SeelWFPWidget(
                 quote = quoteFor(cartId),
                 optedIn = optedIn,
-                onOptedInChange = { on, _ -> optedIn = on; reports.add(on) },
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { covered, _ -> reports.add(covered) },
             )
         }
         awaitUntil { reports.isNotEmpty() }
         assertEquals(listOf(false), reports)
+        assertTrue("a rejected quote is not the shopper's choice", optedIn)
 
         rejectQuotes = false
         cartId = "cart_2"
         awaitUntil { reports.size == 2 }
         assertEquals("an accepted quote after a rejection must restore the shopper's choice", true, reports[1])
+    }
+
+    @Test
+    fun toggleWhileQuoteLoadsIsKeptAcrossRecomposition() {
+        var cartId by mutableStateOf("cart_1")
+        var optedIn by mutableStateOf(false)
+        var recompositions by mutableStateOf(0)
+        val coverage = mutableListOf<Boolean>()
+        rule.setContent {
+            recompositions.let { }
+            SeelWFPWidget(
+                quote = quoteFor(cartId),
+                optedIn = optedIn,
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { covered, _ -> coverage.add(covered) },
+            )
+        }
+        awaitUntil { coverage.isNotEmpty() }
+
+        val gate = CountDownLatch(1)
+        holdQuotes = gate
+        cartId = "cart_2"
+        awaitUntil { server.requestCount == 2 }
+        rule.runOnUiThread { toggle().toggle() }
+        recompositions++
+        rule.waitForIdle()
+
+        gate.countDown()
+        awaitUntil { optedIn }
+        assertEquals("the shopper's toggle during loading must apply once the quote lands", true, coverage.last())
+    }
+
+    @Test
+    fun rotationAfterRejectedQuoteKeepsChoice() {
+        rejectQuotes = true
+        val restoration = StateRestorationTester(rule)
+        val reports = mutableListOf<Boolean>()
+        var savedChoice: Boolean? = null
+        restoration.setContent {
+            var optedIn by rememberSaveable { mutableStateOf(true) }
+            savedChoice = optedIn
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = optedIn,
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { covered, _ -> reports.add(covered) },
+            )
+        }
+        awaitUntil { reports.isNotEmpty() }
+
+        rejectQuotes = false
+        restoration.emulateSavedInstanceStateRestore()
+
+        awaitUntil { reports.size == 2 }
+        assertEquals(true, savedChoice)
+        assertEquals("an accepted quote after rotation must apply the shopper's choice", true, reports[1])
+    }
+
+    @Test
+    fun refreshKeyRetriesSameQuoteAfterError() {
+        failQuotes = true
+        var attempt by mutableStateOf(0)
+        var errors = 0
+        val coverage = mutableListOf<Boolean>()
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = true,
+                onOptedInChange = {},
+                onCoverageChange = { covered, _ -> coverage.add(covered) },
+                onQuoteResult = object : SeelApiClient.SeelApiCallback<QuotesResponse> {
+                    override fun onSuccess(response: QuotesResponse) {}
+                    override fun onError(error: NetworkError, message: String?) { errors++ }
+                },
+                refreshKey = attempt,
+            )
+        }
+        awaitUntil { errors == 1 }
+        assertEquals("a failed quote must not be retried on its own", 1, server.requestCount)
+
+        failQuotes = false
+        attempt++
+        awaitUntil { coverage.lastOrNull() == true }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun unserializableQuoteFailsLikeTheViewApiInsteadOfCrashing() {
+        var error: NetworkError? = null
+        val quote = quoteFor("cart_1").apply {
+            lineItems = listOf(QuotesRequest.LineItem().apply { price = Double.NaN })
+        }
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quote,
+                optedIn = true,
+                onOptedInChange = {},
+                onQuoteResult = object : SeelApiClient.SeelApiCallback<QuotesResponse> {
+                    override fun onSuccess(response: QuotesResponse) {}
+                    override fun onError(e: NetworkError, message: String?) { error = e }
+                },
+            )
+        }
+        awaitUntil { error != null }
     }
 
     private fun quoteFor(cartId: String) = QuotesRequest().apply {

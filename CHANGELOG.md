@@ -6,8 +6,8 @@
 - Security: `X-Seel-Api-Key` is redacted from DEVELOPMENT HTTP logs
 - Networking: only network failures and 5xx responses are retried (up to 3 attempts, exponential backoff with jitter, about 10s cap per call); 4xx responses are returned at once; event POSTs are never retried
 - Callbacks from `SeelWidgetSDK.createEvents` and `SeelApiClient` are always delivered on the main thread, including validation errors
-- Add optional `seel-widget-sdk-compose` artifact: `SeelWFPWidget` composable over `SeelWFPView` with hoisted opted-in state and rotation-safe restore
-- Dependencies: declare gson 2.13.1 directly as the floor; all dependencies stay plain version requirements so a host app's newer versions win
+- Add optional `seel-widget-sdk-compose` artifact: `SeelWFPWidget` composable over `SeelWFPView`. The shopper's choice is hoisted to the caller and survives rotation, coverage is reported separately, a quote is only refetched when its content or `refreshKey` changes
+- Dependencies: declare gson 2.13.1 directly as the floor; all dependencies stay plain version requirements so a host app's newer versions win. New `verifyPublishedDependencies` task (run by `check` and every publish task) fails on a strict pin or a gson floor below 2.13.1
 - Add unit tests for retry policy, key storage, callback thread, quote parsing and the Compose wrapper
 
 ## Version 1.1.0

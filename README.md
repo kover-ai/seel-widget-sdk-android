@@ -34,12 +34,16 @@ var optedIn by rememberSaveable { mutableStateOf(true) }
 SeelWFPWidget(
     quote = quotesRequest,
     optedIn = optedIn,
-    onOptedInChange = { on, quote -> optedIn = on /* apply to the cart */ },
+    onOptedInChange = { optedIn = it },
+    onCoverageChange = { covered, quote -> /* apply to the cart */ },
     update = { view -> view.setCornerRadius(24f) },
 )
 ```
 
-The opted-in state is yours: keep it in `rememberSaveable` and it survives rotation. `onOptedInChange` reports `false` while there is no accepted quote, without clearing the shopper's choice for the next quote. A request with the same content is not quoted again, so building a new `QuotesRequest` on recomposition is fine; changed content refreshes the quote.
+- `optedIn` is the shopper's choice and is yours to hold: keep it in `rememberSaveable` and it survives rotation. `onOptedInChange` fires only when the shopper changes it.
+- `onCoverageChange` reports what goes in the cart: `false` while there is no accepted quote, whatever the shopper chose.
+- A request with the same content is not quoted again, so building a new `QuotesRequest` on recomposition is fine; changed content refreshes the quote.
+- A failed quote (reported to `onQuoteResult`) hides the widget and is not retried on its own; pass a new `refreshKey` to try the same request again.
 
 ### Manual Installation
 
