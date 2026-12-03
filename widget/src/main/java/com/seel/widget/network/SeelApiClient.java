@@ -1,9 +1,12 @@
 package com.seel.widget.network;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.seel.widget.core.Constants;
 import com.seel.widget.core.SeelClient;
@@ -15,6 +18,7 @@ import com.seel.widget.models.EventsResponse;
 import com.seel.widget.models.UserConfigRequest;
 
 import java.io.IOException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -42,6 +46,8 @@ public class SeelApiClient {
     private SeelApiService logApiService;
     private Context context;
     private OkHttpClient okHttpClient;
+    private OkHttpClient eventsHttpClient;
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private boolean isInitialized = false;
     
     private SeelApiClient(@NonNull Context context) {
@@ -87,7 +93,8 @@ public class SeelApiClient {
             });
             loggingInterceptor.setLevel(HttpLoggingInterceptor.Level.BODY);
             
-            // Create authentication interceptor with retry logic
+            loggingInterceptor.redactHeader(Constants.API_KEY_HEADER);
+
             Interceptor authInterceptor = new Interceptor() {
                 @Override
                 public Response intercept(Chain chain) throws IOException {
@@ -113,59 +120,41 @@ public class SeelApiClient {
                     return chain.proceed(newRequest);
                 }
             };
-            
-            // Create retry interceptor
-            Interceptor retryInterceptor = new Interceptor() {
-                @Override
-                public Response intercept(Chain chain) throws IOException {
-                    Request request = chain.request();
-                    Response response = null;
-                    IOException exception = null;
-                    
-                    // Retry up to MAX_RETRY_ATTEMPTS times
-                    for (int i = 0; i < Constants.MAX_RETRY_ATTEMPTS; i++) {
-                        try {
-                            response = chain.proceed(request);
-                            if (response.isSuccessful()) {
-                                return response;
-                            }
-                        } catch (IOException e) {
-                            exception = e;
-                            if (i == Constants.MAX_RETRY_ATTEMPTS - 1) throw e; // Last attempt
-                        }
-                        
-                        if (response != null && !response.isSuccessful()) {
-                            Log.w(TAG, "Request failed with code: " + response.code() + ", retry: " + (i + 1));
-                        }
-                    }
-                    
-                    if (exception != null) {
-                        throw exception;
-                    }
-                    return response;
-                }
-            };
-            
-            // Create OkHttpClient with improved configuration
-            this.okHttpClient = new OkHttpClient.Builder()
+
+            OkHttpClient baseClient = new OkHttpClient.Builder()
                     .addInterceptor(authInterceptor)
-                    .addInterceptor(retryInterceptor)
-                    .addInterceptor(loggingInterceptor)
                     .connectTimeout(Constants.REQUEST_TIMEOUT, TimeUnit.MILLISECONDS)
                     .readTimeout(Constants.READ_TIMEOUT, TimeUnit.MILLISECONDS)
                     .writeTimeout(Constants.WRITE_TIMEOUT, TimeUnit.MILLISECONDS)
-                    .retryOnConnectionFailure(true)
                     .build();
-            
-            // Create Retrofit
+
+            this.okHttpClient = baseClient.newBuilder()
+                    .addInterceptor(new RetryInterceptor(Constants.MAX_RETRY_ATTEMPTS, Constants.RETRY_BASE_DELAY_MS))
+                    .addInterceptor(loggingInterceptor)
+                    // Caps retries plus backoff so a Seel outage cannot stall the cart.
+                    .callTimeout(Constants.CALL_TIMEOUT, TimeUnit.MILLISECONDS)
+                    .build();
+
+            // A replayed event POST double-counts analytics, so events get one attempt only.
+            this.eventsHttpClient = baseClient.newBuilder()
+                    .addInterceptor(loggingInterceptor)
+                    .retryOnConnectionFailure(false)
+                    .build();
+
+            // Retrofit picks its callback thread from the runtime it detects; pin it so integrators
+            // always get callbacks on main.
+            Executor mainThread = MAIN_HANDLER::post;
+
             Retrofit retrofit = new Retrofit.Builder()
                     .baseUrl(SeelClient.getInstance().getBaseURL() + "/")
                     .client(okHttpClient)
+                    .callbackExecutor(mainThread)
                     .addConverterFactory(GsonConverterFactory.create())
                     .build();
             Retrofit logRetrofit = new Retrofit.Builder()
                     .baseUrl(SeelClient.getInstance().getLogBaseURL() + "/")
-                    .client(okHttpClient)
+                    .client(eventsHttpClient)
+                    .callbackExecutor(mainThread)
                     .addConverterFactory(GsonConverterFactory.create())
                     .build();
             
@@ -188,19 +177,19 @@ public class SeelApiClient {
     public void getQuotes(@NonNull QuotesRequest quote, @NonNull SeelApiCallback<QuotesResponse> callback) {
         if (!isInitialized) {
             Log.e(TAG, Constants.ERROR_CLIENT_NOT_INITIALIZED);
-            callback.onError(NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
+            postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             return;
         }
         
         if (!SeelClient.getInstance().isConfigured()) {
             Log.e(TAG, Constants.ERROR_NOT_CONFIGURED);
-            callback.onError(NetworkError.CONFIGURATION_ERROR, Constants.ERROR_NOT_CONFIGURED);
+            postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_NOT_CONFIGURED);
             return;
         }
         
         if (quote == null) {
             Log.e(TAG, Constants.ERROR_REQUEST_NULL);
-            callback.onError(NetworkError.CONFIGURATION_ERROR, Constants.ERROR_REQUEST_NULL);
+            postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_REQUEST_NULL);
             return;
         }
         
@@ -243,19 +232,19 @@ public class SeelApiClient {
     public void createEvents(@NonNull EventsRequest eventsRequest, @NonNull SeelApiCallback<EventsResponse> callback) {
         if (!isInitialized) {
             Log.e(TAG, Constants.ERROR_CLIENT_NOT_INITIALIZED);
-            callback.onError(NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
+            postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             return;
         }
         
         if (!SeelClient.getInstance().isConfigured()) {
             Log.e(TAG, Constants.ERROR_NOT_CONFIGURED);
-            callback.onError(NetworkError.CONFIGURATION_ERROR, Constants.ERROR_NOT_CONFIGURED);
+            postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_NOT_CONFIGURED);
             return;
         }
         
         if (eventsRequest == null) {
             Log.e(TAG, Constants.ERROR_REQUEST_NULL);
-            callback.onError(NetworkError.CONFIGURATION_ERROR, Constants.ERROR_REQUEST_NULL);
+            postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_REQUEST_NULL);
             return;
         }
         
@@ -326,6 +315,15 @@ public class SeelApiClient {
                 }
             }
         });
+    }
+
+    private static <T> void postError(SeelApiCallback<T> callback, NetworkError error, String message) {
+        MAIN_HANDLER.post(() -> callback.onError(error, message));
+    }
+
+    @VisibleForTesting
+    OkHttpClient eventsHttpClient() {
+        return eventsHttpClient;
     }
 
     /**

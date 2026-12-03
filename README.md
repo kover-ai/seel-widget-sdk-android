@@ -14,7 +14,7 @@ Add the following to your `build.gradle` file:
 
 ```gradle
 dependencies {
-    implementation 'com.seel.widgetsdk:seel-widget-sdk:1.0.20'
+    implementation 'com.seel.widgetsdk:seel-widget-sdk:1.1.0'
 }
 ```
 
@@ -34,7 +34,7 @@ dependencies {
 
 ### 1. Configure SDK
 
-Initialize the SDK in your Application class or Activity:
+Initialize the SDK in your `Application.onCreate()` so it runs on every app start. The API key is kept in memory only and is never written to disk, so the SDK has no key after a process restart until `configure` runs again.
 
 ```java
 import com.seel.widget.SeelWidgetSDK;
@@ -102,7 +102,6 @@ The SDK supports brand-specific UI layouts via the Provider + Factory pattern. T
 | Brand Type      | Widget Style | Toggle Style | Info Modal Style       |
 |-----------------|-------------|--------------|------------------------|
 | `ebth-wfp`      | EBTH        | Checkbox     | Bottom sheet with hero |
-| `poshmark-wfp`  | Default     | Switch       | Standard info page     |
 | `seel-wfp`      | Default     | Switch       | Standard info page     |
 
 To configure the toggle style before loading data:
@@ -282,7 +281,6 @@ QuotesResponse.type
   LayoutFactory.provider(type)
         │
         ├── "ebth-wfp"  → EBTHWFPWidgetLayout
-        ├── "poshmark-wfp" → DefaultWFPWidgetLayout
         └── (default)    → DefaultWFPWidgetLayout
 ```
 

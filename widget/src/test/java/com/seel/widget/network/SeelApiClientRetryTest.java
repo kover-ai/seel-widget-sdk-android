@@ -1,0 +1,192 @@
+package com.seel.widget.network;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.seel.widget.TestSupport;
+import com.seel.widget.core.SeelClient;
+import com.seel.widget.core.SeelEnvironment;
+import com.seel.widget.models.QuotesRequest;
+import com.seel.widget.models.QuotesResponse;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLog;
+
+import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
+
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.SocketPolicy;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class SeelApiClientRetryTest {
+
+    private MockWebServer server;
+    private Context context;
+
+    @Before
+    public void setUp() throws Exception {
+        server = new MockWebServer();
+        server.start();
+        context = ApplicationProvider.getApplicationContext();
+        String base = server.url("/").toString();
+        SeelClient.getInstance().configure(context, "sk_test", SeelEnvironment.DEVELOPMENT,
+                base.substring(0, base.length() - 1));
+        SeelApiClient.getInstance(context).reinitialize();
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        server.shutdown();
+        SeelClient.getInstance().reset();
+    }
+
+    private QuoteResult quote() throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        QuoteResult result = new QuoteResult();
+        SeelApiClient.getInstance(context).getQuotes(new QuotesRequest(),
+                new SeelApiClient.SeelApiCallback<QuotesResponse>() {
+                    @Override
+                    public void onSuccess(QuotesResponse response) {
+                        result.success.set(response);
+                        done.countDown();
+                    }
+
+                    @Override
+                    public void onError(NetworkError error, String message) {
+                        result.error.set(error);
+                        done.countDown();
+                    }
+                });
+        assertTrue("quote callback never fired", TestSupport.awaitWhileIdlingMain(done, 15_000));
+        return result;
+    }
+
+    @Test
+    public void clientErrorIsNotRetried() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(401).setBody("{}"));
+
+        QuoteResult result = quote();
+
+        assertEquals(1, server.getRequestCount());
+        assertEquals(NetworkError.SERVER_ERROR, result.error.get());
+    }
+
+    @Test
+    public void badRequestIsNotRetried() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(400).setBody("{}"));
+
+        quote();
+
+        assertEquals(1, server.getRequestCount());
+    }
+
+    @Test
+    public void serverErrorIsRetriedUntilSuccess() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(503));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{\"quote_id\":\"q1\"}"));
+
+        QuoteResult result = quote();
+
+        assertEquals(2, server.getRequestCount());
+        assertEquals("q1", result.success.get().getQuoteID());
+        assertNull(result.error.get());
+    }
+
+    @Test
+    public void serverErrorStopsAfterMaxAttempts() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            server.enqueue(new MockResponse().setResponseCode(500));
+        }
+
+        QuoteResult result = quote();
+
+        assertEquals(3, server.getRequestCount());
+        assertEquals(NetworkError.SERVER_ERROR, result.error.get());
+    }
+
+    @Test
+    public void networkFailureIsRetried() throws Exception {
+        server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{\"quote_id\":\"q2\"}"));
+
+        QuoteResult result = quote();
+
+        assertEquals("q2", result.success.get().getQuoteID());
+    }
+
+    @Test
+    public void eventPostIsNeverRetried() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(503));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+        Request post = new Request.Builder()
+                .url(server.url("/v1/ecommerce/events"))
+                .post(RequestBody.create("{}", MediaType.get("application/json")))
+                .build();
+        try (Response response = SeelApiClient.getInstance(context).eventsHttpClient().newCall(post).execute()) {
+            assertEquals(503, response.code());
+        }
+
+        assertEquals(1, server.getRequestCount());
+    }
+
+    @Test
+    public void eventPostIsNotReplayedAfterConnectionDrop() throws Exception {
+        server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+        Request post = new Request.Builder()
+                .url(server.url("/v1/ecommerce/events"))
+                .post(RequestBody.create("{}", MediaType.get("application/json")))
+                .build();
+        try (Response ignored = SeelApiClient.getInstance(context).eventsHttpClient().newCall(post).execute()) {
+            fail("expected the dropped connection to surface as an IOException");
+        } catch (IOException expected) {
+            // single attempt, surfaced to the caller
+        }
+
+        assertEquals(1, server.getRequestCount());
+    }
+
+    @Test
+    public void apiKeyHeaderIsSentButRedactedFromLogs() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+        ShadowLog.clear();
+
+        quote();
+
+        assertEquals("sk_test", server.takeRequest().getHeader("X-Seel-Api-Key"));
+        boolean sawHeaderLine = false;
+        for (ShadowLog.LogItem item : ShadowLog.getLogs()) {
+            assertFalse("API key leaked to logcat: " + item.msg, item.msg != null && item.msg.contains("sk_test"));
+            sawHeaderLine |= item.msg != null && item.msg.startsWith("X-Seel-Api-Key:");
+        }
+        assertTrue("expected the redacted header line in DEVELOPMENT logs", sawHeaderLine);
+    }
+
+    private static final class QuoteResult {
+        final AtomicReference<QuotesResponse> success = new AtomicReference<>();
+        final AtomicReference<NetworkError> error = new AtomicReference<>();
+    }
+}

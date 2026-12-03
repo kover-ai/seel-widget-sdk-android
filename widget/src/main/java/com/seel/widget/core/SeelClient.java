@@ -181,7 +181,9 @@ public class SeelClient {
     }
     
     /**
-     * Save configuration to SharedPreferences with error handling
+     * Persist the non-secret settings. The API key stays in memory: integrators call configure on
+     * every process start, and a key in plain SharedPreferences is readable from backups and
+     * rooted devices.
      */
     private void saveConfiguration() {
         if (context == null) {
@@ -192,7 +194,7 @@ public class SeelClient {
         try {
             SharedPreferences prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE);
             SharedPreferences.Editor editor = prefs.edit();
-            editor.putString(Constants.KEY_API_KEY, apiKey);
+            editor.remove(Constants.KEY_API_KEY);
             editor.putString(Constants.KEY_ENVIRONMENT, environment.name());
             editor.putString(Constants.KEY_BASE_URL, baseURL);
             editor.apply();
@@ -203,7 +205,8 @@ public class SeelClient {
     }
     
     /**
-     * Load configuration from SharedPreferences with error handling
+     * Restore environment and base URL from SharedPreferences. The API key is never read from
+     * disk; it comes only from configure in this process.
      * @param context Application context
      */
     public void loadConfiguration(@NonNull Context context) {
@@ -215,7 +218,9 @@ public class SeelClient {
         
         try {
             SharedPreferences prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE);
-            this.apiKey = prefs.getString(Constants.KEY_API_KEY, null);
+            if (prefs.contains(Constants.KEY_API_KEY)) {
+                prefs.edit().remove(Constants.KEY_API_KEY).apply();
+            }
             String envName = prefs.getString(Constants.KEY_ENVIRONMENT, SeelEnvironment.PRODUCTION.name());
             this.environment = SeelEnvironment.valueOf(envName);
             this.baseURL = prefs.getString(Constants.KEY_BASE_URL, null);
