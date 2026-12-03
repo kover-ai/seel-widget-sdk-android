@@ -65,6 +65,7 @@ fun SeelWFPWidget(
                     // quote; treating that as the shopper's choice would lose it for the next quote
                     // and across rotation.
                     val forced = host.loading || response == null || response.isRejected
+                    host.lastResponse = response
                     if (!forced) {
                         host.lastApplied = applied
                         if (applied != currentOptedIn) currentOnOptedInChange(applied)
@@ -78,6 +79,11 @@ fun SeelWFPWidget(
             if (optedIn != host.lastApplied) {
                 view.setToggleState(optedIn)
                 host.lastApplied = optedIn
+                // setToggleState does not report back, so the cart would keep the old coverage.
+                val applied = host.lastResponse
+                if (applied != null && !applied.isRejected && !host.loading) {
+                    currentOnCoverageChange(optedIn, applied)
+                }
             }
             update(view)
             if (quoteKey != host.requestedQuoteKey) {
@@ -122,5 +128,6 @@ private class WidgetHost {
     var requestToken = 0
     var loading = false
     var lastApplied: Boolean? = null
+    var lastResponse: QuotesResponse? = null
     var released = false
 }

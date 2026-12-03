@@ -25,7 +25,7 @@ tasks.register('verifyPublishedDependencies') {
             def file = fileProvider.get().asFile
             def json = new groovy.json.JsonSlurper().parse(file)
             json.variants.each { variant ->
-                variant.dependencies?.each { dep ->
+                ((variant.dependencies ?: []) + (variant.dependencyConstraints ?: [])).each { dep ->
                     def coordinates = "${dep.group}:${dep.module}"
                     def version = dep.version ?: [:]
                     if (version.strictly || version.rejects || dep.endorseStrictVersions) {

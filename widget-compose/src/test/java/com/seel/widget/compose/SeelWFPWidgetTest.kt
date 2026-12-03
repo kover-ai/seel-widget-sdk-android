@@ -142,6 +142,29 @@ class SeelWFPWidgetTest {
     }
 
     @Test
+    fun callerOptOutReachesCoverage() {
+        var optedIn by mutableStateOf(true)
+        val coverage = mutableListOf<Boolean>()
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = optedIn,
+                onOptedInChange = { optedIn = it },
+                onCoverageChange = { covered, _ -> coverage.add(covered) },
+            )
+        }
+        awaitUntil { coverage.lastOrNull() == true }
+
+        optedIn = false
+        rule.waitForIdle()
+        assertEquals("the cart must drop coverage the caller turned off", false, coverage.last())
+
+        optedIn = true
+        rule.waitForIdle()
+        assertEquals(true, coverage.last())
+    }
+
+    @Test
     fun optOutSurvivesRotation() {
         val restoration = StateRestorationTester(rule)
         var lastQuoteSeen = 0
