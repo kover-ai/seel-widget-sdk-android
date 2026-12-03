@@ -18,6 +18,29 @@ dependencies {
 }
 ```
 
+### Jetpack Compose (optional)
+
+Compose apps add the wrapper artifact as well (published from the release after 1.1.0). View-only apps skip it and never pull Compose.
+
+```gradle
+dependencies {
+    implementation 'com.seel.widgetsdk:seel-widget-sdk-compose:<version>'
+}
+```
+
+```kotlin
+var optedIn by rememberSaveable { mutableStateOf(true) }
+
+SeelWFPWidget(
+    quote = quotesRequest,
+    optedIn = optedIn,
+    onOptedInChange = { on, quote -> optedIn = on /* apply to the cart */ },
+    update = { view -> view.setCornerRadius(24f) },
+)
+```
+
+The opted-in state is yours: keep it in `rememberSaveable` and it survives rotation. `onOptedInChange` reports `false` while there is no accepted quote, without clearing the shopper's choice for the next quote. A request with the same content is not quoted again, so building a new `QuotesRequest` on recomposition is fine; changed content refreshes the quote.
+
 ### Manual Installation
 
 1. Download the SeelWidget SDK
@@ -265,6 +288,7 @@ seel-widget-sdk-android/
 │   └── src/main/res/
 │       ├── drawable/                # Vector drawables
 │       └── mipmap/                  # Image assets (PNG)
+├── widget-compose/                  # Optional Compose wrapper (SeelWFPWidget)
 ├── example/                         # Example application
 │   └── src/main/java/.../MainActivity.java
 └── build.gradle
@@ -291,12 +315,15 @@ Each brand can customize three UI surfaces independently:
 
 ## Dependencies
 
-- Retrofit 2.9.0
+Minimum versions. They are plain Gradle requirements, so an app on newer versions of any of these resolves its own.
+
+- Retrofit 2.12.0
 - OkHttp 4.12.0
-- Gson 2.9.0
+- Gson 2.13.1
 - Glide 4.16.0
-- AndroidX Core 1.12.0
+- AndroidX Core 1.12.0, AppCompat 1.6.1
 - Material Design Components 1.11.0
+- Compose wrapper only: Compose UI and runtime 1.5.4
 
 ## Example
 

@@ -6,7 +6,9 @@
 - Security: `X-Seel-Api-Key` is redacted from DEVELOPMENT HTTP logs
 - Networking: only network failures and 5xx responses are retried (up to 3 attempts, exponential backoff with jitter, about 10s cap per call); 4xx responses are returned at once; event POSTs are never retried
 - Callbacks from `SeelWidgetSDK.createEvents` and `SeelApiClient` are always delivered on the main thread, including validation errors
-- Add unit tests for retry policy, key storage, callback thread and quote parsing
+- Add optional `seel-widget-sdk-compose` artifact: `SeelWFPWidget` composable over `SeelWFPView` with hoisted opted-in state and rotation-safe restore
+- Dependencies: declare gson 2.13.1 directly as the floor; all dependencies stay plain version requirements so a host app's newer versions win
+- Add unit tests for retry policy, key storage, callback thread, quote parsing and the Compose wrapper
 
 ## Version 1.1.0
 - Refine EBTH widget and info modal font weights, sizes, and formatting

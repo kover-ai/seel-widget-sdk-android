@@ -1,0 +1,222 @@
+package com.seel.widget.compose
+
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.seel.widget.core.SeelClient
+import com.seel.widget.core.SeelEnvironment
+import com.seel.widget.models.QuotesRequest
+import com.seel.widget.network.SeelApiClient
+import com.seel.widget.ui.SeelSwitch
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SeelWFPWidgetTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val server = MockWebServer()
+    @Volatile private var rejectQuotes = false
+
+    @Before
+    fun setUp() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setBody(if (rejectQuotes) REJECTED_QUOTE else ACCEPTED_QUOTE)
+        }
+        server.start()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val base = server.url("/").toString().trimEnd('/')
+        SeelClient.getInstance().configure(context, "sk_test", SeelEnvironment.DEVELOPMENT, base)
+        SeelApiClient.getInstance(context).reinitialize()
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+        SeelClient.getInstance().reset()
+    }
+
+    @Test
+    fun sameQuoteContentIsRequestedOnceAndChangedContentAgain() {
+        var cartId by mutableStateOf("cart_1")
+        var recompositions by mutableStateOf(0)
+        var reported: Boolean? = null
+        rule.setContent {
+            recompositions.let { }
+            SeelWFPWidget(
+                quote = quoteFor(cartId),
+                optedIn = true,
+                onOptedInChange = { on, _ -> reported = on },
+            )
+        }
+        awaitUntil { reported == true }
+        assertEquals(1, server.requestCount)
+
+        recompositions++
+        rule.waitForIdle()
+        drainMain()
+        assertEquals("a new QuotesRequest with the same content must not refetch", 1, server.requestCount)
+
+        cartId = "cart_2"
+        awaitUntil { server.requestCount == 2 }
+    }
+
+    @Test
+    fun shopperToggleIsHoistedToCaller() {
+        var optedIn by mutableStateOf(true)
+        var loaded = false
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = optedIn,
+                onOptedInChange = { on, quote -> optedIn = on; loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+
+        rule.runOnUiThread { toggle().toggle() }
+        rule.waitForIdle()
+
+        assertFalse(optedIn)
+        assertFalse(toggle().isOn)
+    }
+
+    @Test
+    fun callerStateDrivesToggle() {
+        var optedIn by mutableStateOf(true)
+        var loaded = false
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = optedIn,
+                onOptedInChange = { on, quote -> optedIn = on; loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        assertTrue(toggle().isOn)
+
+        optedIn = false
+        rule.waitForIdle()
+        assertFalse(toggle().isOn)
+
+        optedIn = true
+        rule.waitForIdle()
+        assertTrue("toggling back must reach the view", toggle().isOn)
+    }
+
+    @Test
+    fun optOutSurvivesRotation() {
+        val restoration = StateRestorationTester(rule)
+        var lastQuoteSeen = 0
+        var reported: Boolean? = null
+        var optOut: () -> Unit = {}
+        restoration.setContent {
+            var optedIn by rememberSaveable { mutableStateOf(true) }
+            optOut = { optedIn = false }
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = optedIn,
+                onOptedInChange = { on, quote ->
+                    optedIn = on
+                    reported = on
+                    if (quote != null) lastQuoteSeen = server.requestCount
+                },
+            )
+        }
+        awaitUntil { lastQuoteSeen == 1 }
+        optOut()
+        rule.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        awaitUntil { lastQuoteSeen == 2 }
+        assertEquals("the rebuilt widget must report the restored choice", false, reported)
+        assertFalse(toggle().isOn)
+    }
+
+    @Test
+    fun rejectedQuoteDoesNotClearChoiceForNextQuote() {
+        rejectQuotes = true
+        var cartId by mutableStateOf("cart_1")
+        var optedIn by mutableStateOf(true)
+        var reports = mutableListOf<Boolean>()
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor(cartId),
+                optedIn = optedIn,
+                onOptedInChange = { on, _ -> optedIn = on; reports.add(on) },
+            )
+        }
+        awaitUntil { reports.isNotEmpty() }
+        assertEquals(listOf(false), reports)
+
+        rejectQuotes = false
+        cartId = "cart_2"
+        awaitUntil { reports.size == 2 }
+        assertEquals("an accepted quote after a rejection must restore the shopper's choice", true, reports[1])
+    }
+
+    private fun quoteFor(cartId: String) = QuotesRequest().apply {
+        setCartID(cartId)
+        setMerchantID("m_1")
+        setType("seel-wfp")
+    }
+
+    private fun toggle(): SeelSwitch =
+        findView(rule.activity.window.decorView) ?: error("no SeelSwitch in the hierarchy")
+
+    private fun findView(view: View): SeelSwitch? {
+        if (view is SeelSwitch) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) findView(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun drainMain() = shadowOf(Looper.getMainLooper()).idle()
+
+    // Robolectric's waitUntil advances a virtual clock, but quote responses arrive on real OkHttp threads.
+    private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            rule.waitForIdle()
+            drainMain()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("condition not met within ${timeoutMs}ms")
+    }
+
+    private companion object {
+        const val ACCEPTED_QUOTE = """{"quote_id":"q_1","cart_id":"cart_1","merchant_id":"m_1","type":"seel-wfp",
+            "price":2.99,"currency":"USD","status":"accepted","is_default_on":true,
+            "extra_info":{"widget_title":"Worry-Free Purchase","display_widget_text":["line one"]}}"""
+        const val REJECTED_QUOTE = """{"quote_id":"q_2","cart_id":"cart_1","merchant_id":"m_1","type":"seel-wfp",
+            "price":0.0,"currency":"USD","status":"rejected"}"""
+    }
+}

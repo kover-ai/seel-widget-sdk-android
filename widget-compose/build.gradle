@@ -1,0 +1,99 @@
+plugins {
+    id 'com.android.library'
+    id 'kotlin-android'
+    id 'maven-publish'
+    id 'signing'
+    id "com.vanniktech.maven.publish" version "0.35.0"
+}
+
+group = 'com.seel.widgetsdk'
+
+android {
+    namespace 'com.seel.widget.compose'
+    compileSdkVersion rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdkVersion
+        targetSdk rootProject.ext.targetSdkVersion
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        compose true
+    }
+
+    composeOptions {
+        // Must match Kotlin 1.9.20 from the root build.
+        kotlinCompilerExtensionVersion '1.5.4'
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+}
+
+dependencies {
+    api project(':widget')
+
+    // Lowest versions the wrapper needs; a host app on a newer Compose resolves its own.
+    implementation 'androidx.compose.runtime:runtime:1.5.4'
+    implementation 'androidx.compose.ui:ui:1.5.4'
+    implementation 'com.google.code.gson:gson:2.13.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.11.1'
+    testImplementation 'androidx.test:core:1.5.0'
+    testImplementation 'androidx.compose.ui:ui-test-junit4:1.5.4'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    // Registers the ComponentActivity that createComposeRule launches under Robolectric.
+    debugImplementation 'androidx.compose.ui:ui-test-manifest:1.5.4'
+}
+
+mavenPublishing {
+    coordinates(group.toString(), "seel-widget-sdk-compose", rootProject.ext.version.toString())
+
+    pom {
+        name = "seel widget sdk compose"
+        description = 'Jetpack Compose wrapper for the Seel widget SDK for Android'
+        url = 'https://github.com/kover-ai/seel-widget-sdk-android'
+        licenses {
+            license {
+                name = 'MIT License'
+                url = 'https://opensource.org/licenses/MIT'
+            }
+        }
+        developers {
+            developer {
+                name = 'Seel'
+            }
+        }
+        scm {
+            connection = 'scm:git:git://github.com/kover-ai/seel-widget-sdk-android'
+            developerConnection = 'scm:git:ssh://github.com/kover-ai/seel-widget-sdk-android.git'
+            url = 'https://github.com/kover-ai/seel-widget-sdk-android.git'
+        }
+    }
+}
+
+signing {
+    if (project.hasProperty("signingInMemoryKey")) {
+        useInMemoryPgpKeys(
+            project.findProperty("signingInMemoryKey"),
+            project.findProperty("signingInMemoryKeyPassword")
+        )
+    } else {
+        useGpgCmd()
+    }
+    sign publishing.publications
+}
