@@ -7,12 +7,15 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.os.Looper;
 
 import androidx.test.core.app.ApplicationProvider;
 
 import com.seel.widget.TestSupport;
 import com.seel.widget.core.SeelClient;
 import com.seel.widget.core.SeelEnvironment;
+import com.seel.widget.models.EventsRequest;
+import com.seel.widget.models.EventsResponse;
 import com.seel.widget.models.QuotesRequest;
 import com.seel.widget.models.QuotesResponse;
 
@@ -26,6 +29,7 @@ import org.robolectric.shadows.ShadowLog;
 
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.MediaType;
@@ -56,6 +60,7 @@ public class SeelApiClientRetryTest {
 
     @After
     public void tearDown() throws Exception {
+        SeelApiClient.logBaseUrlOverride = null;
         server.shutdown();
         SeelClient.getInstance().reset();
     }
@@ -151,6 +156,44 @@ public class SeelApiClientRetryTest {
     }
 
     @Test
+    public void createEventsServerErrorIsNotRetried() throws Exception {
+        String base = server.url("/").toString();
+        SeelApiClient.logBaseUrlOverride = base.substring(0, base.length() - 1);
+        SeelApiClient.getInstance(context).reinitialize();
+        server.enqueue(new MockResponse().setResponseCode(503).setHeader("Retry-After", "0"));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<NetworkError> error = new AtomicReference<>();
+        AtomicBoolean onMain = new AtomicBoolean(false);
+        SeelApiClient.getInstance(context).createEvents(new EventsRequest(),
+                new SeelApiClient.SeelApiCallback<EventsResponse>() {
+                    @Override
+                    public void onSuccess(EventsResponse response) {
+                        done.countDown();
+                    }
+
+                    @Override
+                    public void onError(NetworkError e, String message) {
+                        error.set(e);
+                        onMain.set(Looper.myLooper() == Looper.getMainLooper());
+                        done.countDown();
+                    }
+                });
+
+        assertTrue(TestSupport.awaitWhileIdlingMain(done, 10_000));
+        assertEquals(1, server.getRequestCount());
+        assertEquals(NetworkError.SERVER_ERROR, error.get());
+        assertTrue(onMain.get());
+        assertEquals("/v1/ecommerce/events", server.takeRequest().getPath());
+    }
+
+    @Test
+    public void eventsClientDoesNotRetryConnectionFailures() {
+        assertFalse(SeelApiClient.getInstance(context).eventsHttpClient().retryOnConnectionFailure());
+    }
+
+    @Test
     public void eventPostIsNotReplayedAfterConnectionDrop() throws Exception {
         server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST));
         server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
@@ -162,7 +205,6 @@ public class SeelApiClientRetryTest {
         try (Response ignored = SeelApiClient.getInstance(context).eventsHttpClient().newCall(post).execute()) {
             fail("expected the dropped connection to surface as an IOException");
         } catch (IOException expected) {
-            // single attempt, surfaced to the caller
         }
 
         assertEquals(1, server.getRequestCount());

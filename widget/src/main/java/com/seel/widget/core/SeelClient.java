@@ -207,6 +207,8 @@ public class SeelClient {
     /**
      * Restore environment and base URL from SharedPreferences. The API key is never read from
      * disk; it comes only from configure in this process.
+     * <p>Since the key moved to memory only, this no longer restores it: call
+     * {@link #configure(Context, String, SeelEnvironment, String)} on every app start.
      * @param context Application context
      */
     public void loadConfiguration(@NonNull Context context) {

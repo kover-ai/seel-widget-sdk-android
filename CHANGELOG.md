@@ -2,9 +2,9 @@
 
 ## Unreleased
 - Security: bump Retrofit and converter-gson to 2.12.0 so gson resolves to 2.13.1 (was 2.8.5, CVE-2022-25647)
-- Security: API key is kept in memory only; it is no longer saved to SharedPreferences, and a key saved by earlier versions is deleted on `configure` / `loadConfiguration`. Call `configure` on every app start
+- **Breaking (behaviour):** `SeelClient.loadConfiguration` no longer restores the API key. Security: API key is kept in memory only; it is no longer saved to SharedPreferences, and a key saved by earlier versions is deleted on `configure` / `loadConfiguration`. Call `configure` on every app start
 - Security: `X-Seel-Api-Key` is redacted from DEVELOPMENT HTTP logs
-- Networking: only network failures and 5xx responses are retried (up to 3 attempts, exponential backoff with jitter, 10s cap per call); 4xx responses are returned at once; event POSTs are never retried
+- Networking: only network failures and 5xx responses are retried (up to 3 attempts, exponential backoff with jitter, about 10s cap per call); 4xx responses are returned at once; event POSTs are never retried
 - Callbacks from `SeelWidgetSDK.createEvents` and `SeelApiClient` are always delivered on the main thread, including validation errors
 - Add unit tests for retry policy, key storage, callback thread and quote parsing
 

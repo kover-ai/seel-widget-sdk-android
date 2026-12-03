@@ -47,6 +47,8 @@ public class SeelApiClient {
     private Context context;
     private OkHttpClient okHttpClient;
     private OkHttpClient eventsHttpClient;
+    @VisibleForTesting
+    static String logBaseUrlOverride;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private boolean isInitialized = false;
     
@@ -138,6 +140,13 @@ public class SeelApiClient {
             // A replayed event POST double-counts analytics, so events get one attempt only.
             this.eventsHttpClient = baseClient.newBuilder()
                     .addInterceptor(loggingInterceptor)
+                    // OkHttp replays a 503 that carries Retry-After: 0; hiding the header keeps one attempt.
+                    .addNetworkInterceptor(chain -> {
+                        Response response = chain.proceed(chain.request());
+                        return response.code() == 503
+                                ? response.newBuilder().removeHeader("Retry-After").build()
+                                : response;
+                    })
                     .retryOnConnectionFailure(false)
                     .build();
 
@@ -152,7 +161,7 @@ public class SeelApiClient {
                     .addConverterFactory(GsonConverterFactory.create())
                     .build();
             Retrofit logRetrofit = new Retrofit.Builder()
-                    .baseUrl(SeelClient.getInstance().getLogBaseURL() + "/")
+                    .baseUrl((logBaseUrlOverride != null ? logBaseUrlOverride : SeelClient.getInstance().getLogBaseURL()) + "/")
                     .client(eventsHttpClient)
                     .callbackExecutor(mainThread)
                     .addConverterFactory(GsonConverterFactory.create())
