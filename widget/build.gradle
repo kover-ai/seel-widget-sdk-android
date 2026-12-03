@@ -94,6 +94,8 @@ dependencies {
     // Network
     implementation 'com.squareup.retrofit2:retrofit:2.12.0'
     implementation 'com.squareup.retrofit2:converter-gson:2.12.0'
+    // The SDK imports gson itself; a direct floor keeps CVE-2022-25647 out even if converter-gson moves.
+    implementation 'com.google.code.gson:gson:2.13.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
 
