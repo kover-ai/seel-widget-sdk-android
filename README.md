@@ -14,9 +14,36 @@ Add the following to your `build.gradle` file:
 
 ```gradle
 dependencies {
-    implementation 'com.seel.widgetsdk:seel-widget-sdk:1.0.20'
+    implementation 'com.seel.widgetsdk:seel-widget-sdk:1.1.0'
 }
 ```
+
+### Jetpack Compose (optional)
+
+Compose apps add the wrapper artifact as well (published from the release after 1.1.0). View-only apps skip it and never pull Compose.
+
+```gradle
+dependencies {
+    implementation 'com.seel.widgetsdk:seel-widget-sdk-compose:<version>'
+}
+```
+
+```kotlin
+var optedIn by rememberSaveable { mutableStateOf(true) }
+
+SeelWFPWidget(
+    quote = quotesRequest,
+    optedIn = optedIn,
+    onOptedInChange = { optedIn = it },
+    onCoverageChange = { covered, quote -> /* apply to the cart */ },
+    update = { view -> view.setCornerRadius(24f) },
+)
+```
+
+- `optedIn` is the shopper's choice and is yours to hold: keep it in `rememberSaveable` and it survives rotation. `onOptedInChange` fires only when the shopper changes it.
+- `onCoverageChange` reports what goes in the cart: `false` while there is no accepted quote, whatever the shopper chose.
+- A request with the same content is not quoted again, so building a new `QuotesRequest` on recomposition is fine; changed content refreshes the quote.
+- A failed quote (reported to `onQuoteResult`) hides the widget and is not retried on its own; pass a new `refreshKey` to try the same request again.
 
 ### Manual Installation
 
@@ -34,7 +61,7 @@ dependencies {
 
 ### 1. Configure SDK
 
-Initialize the SDK in your Application class or Activity:
+Initialize the SDK in your `Application.onCreate()` so it runs on every app start. The API key is kept in memory only and is never written to disk, so the SDK has no key after a process restart until `configure` runs again.
 
 ```java
 import com.seel.widget.SeelWidgetSDK;
@@ -102,7 +129,6 @@ The SDK supports brand-specific UI layouts via the Provider + Factory pattern. T
 | Brand Type      | Widget Style | Toggle Style | Info Modal Style       |
 |-----------------|-------------|--------------|------------------------|
 | `ebth-wfp`      | EBTH        | Checkbox     | Bottom sheet with hero |
-| `poshmark-wfp`  | Default     | Switch       | Standard info page     |
 | `seel-wfp`      | Default     | Switch       | Standard info page     |
 
 To configure the toggle style before loading data:
@@ -266,6 +292,7 @@ seel-widget-sdk-android/
 │   └── src/main/res/
 │       ├── drawable/                # Vector drawables
 │       └── mipmap/                  # Image assets (PNG)
+├── widget-compose/                  # Optional Compose wrapper (SeelWFPWidget)
 ├── example/                         # Example application
 │   └── src/main/java/.../MainActivity.java
 └── build.gradle
@@ -282,7 +309,6 @@ QuotesResponse.type
   LayoutFactory.provider(type)
         │
         ├── "ebth-wfp"  → EBTHWFPWidgetLayout
-        ├── "poshmark-wfp" → DefaultWFPWidgetLayout
         └── (default)    → DefaultWFPWidgetLayout
 ```
 
@@ -293,12 +319,15 @@ Each brand can customize three UI surfaces independently:
 
 ## Dependencies
 
-- Retrofit 2.9.0
+Minimum versions. They are plain Gradle requirements, so an app on newer versions of any of these resolves its own.
+
+- Retrofit 2.12.0
 - OkHttp 4.12.0
-- Gson 2.9.0
+- Gson 2.13.1
 - Glide 4.16.0
-- AndroidX Core 1.12.0
+- AndroidX Core 1.12.0, AppCompat 1.6.1
 - Material Design Components 1.11.0
+- Compose wrapper only: Compose UI and runtime 1.5.4
 
 ## Example
 

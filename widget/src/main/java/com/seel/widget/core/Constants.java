@@ -23,6 +23,8 @@ public class Constants {
     public static final int READ_TIMEOUT = 5000; // 5 seconds
     public static final int WRITE_TIMEOUT = 5000; // 5 seconds
     public static final int MAX_RETRY_ATTEMPTS = 3;
+    public static final long RETRY_BASE_DELAY_MS = 250;
+    public static final int CALL_TIMEOUT = 10000; // whole call, retries included
 
     // Local Cache
     public static final String SEEL_SHARED_PREFERENCES_NAME = "Seel.SharedPreferences";
