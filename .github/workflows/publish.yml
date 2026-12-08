@@ -9,6 +9,9 @@ jobs:
   publish:
     name: Release Build and Publish
     runs-on: ubuntu-latest
+    # Signing key and Sonatype credentials live only as secrets of this environment, which needs a
+    # reviewer's approval and only accepts main or a release tag; never add them as repo secrets.
+    environment: maven-central
     steps:
       - name: Check out code
         uses: actions/checkout@v4
