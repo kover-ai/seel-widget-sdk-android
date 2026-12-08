@@ -34,8 +34,13 @@ import com.seel.widget.ui.SeelWFPView
  * accepted quote, whatever the shopper chose.
  *
  * A quote with the same content as the last one is not requested again, so building a new
- * [QuotesRequest] on every recomposition is safe. After a failed quote (reported to [onQuoteResult])
- * the widget hides; pass a new [refreshKey] to request the same content again.
+ * [QuotesRequest] on every recomposition is safe, provided its content is deterministic: the
+ * content is re-serialized on every recomposition to compare it, so a field that changes over time
+ * (a timestamp, a random id) makes the widget request a new quote each time.
+ *
+ * After a failed quote (reported to [onQuoteResult]) the widget hides; pass a new [refreshKey] to
+ * request the same content again. Only the result of the quote currently shown reaches
+ * [onQuoteResult]; a superseded request that resolves late is dropped.
  *
  * @param update runs on every recomposition, for [SeelWFPView] styling such as colors or corner radius.
  */
@@ -90,13 +95,17 @@ fun SeelWFPWidget(
                 val token = ++host.requestToken
                 host.loading = true
                 val callback = object : SeelApiClient.SeelApiCallback<QuotesResponse> {
+                    // SeelWFPView still reports superseded responses to its callback; the caller must
+                    // only see the result of the quote the widget is showing.
                     override fun onSuccess(response: QuotesResponse) {
-                        if (token == host.requestToken) host.loading = false
+                        if (token != host.requestToken) return
+                        host.loading = false
                         if (!host.released) currentOnQuoteResult?.onSuccess(response)
                     }
 
                     override fun onError(error: NetworkError, message: String?) {
-                        if (token == host.requestToken) host.loading = false
+                        if (token != host.requestToken) return
+                        host.loading = false
                         if (!host.released) currentOnQuoteResult?.onError(error, message)
                     }
                 }

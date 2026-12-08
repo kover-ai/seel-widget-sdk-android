@@ -1,6 +1,7 @@
 package com.seel.widget.network;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -11,6 +12,7 @@ import android.os.Looper;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.seel.widget.SeelWidgetSDK;
 import com.seel.widget.TestSupport;
 import com.seel.widget.core.SeelClient;
 import com.seel.widget.core.SeelEnvironment;
@@ -31,8 +33,11 @@ import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
@@ -60,7 +65,6 @@ public class SeelApiClientRetryTest {
 
     @After
     public void tearDown() throws Exception {
-        SeelApiClient.logBaseUrlOverride = null;
         server.shutdown();
         SeelClient.getInstance().reset();
     }
@@ -158,8 +162,7 @@ public class SeelApiClientRetryTest {
     @Test
     public void createEventsServerErrorIsNotRetried() throws Exception {
         String base = server.url("/").toString();
-        SeelApiClient.logBaseUrlOverride = base.substring(0, base.length() - 1);
-        SeelApiClient.getInstance(context).reinitialize();
+        SeelApiClient.getInstance(context).reinitialize(base.substring(0, base.length() - 1));
         server.enqueue(new MockResponse().setResponseCode(503).setHeader("Retry-After", "0"));
         server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
 
@@ -189,25 +192,57 @@ public class SeelApiClientRetryTest {
     }
 
     @Test
-    public void eventsClientDoesNotRetryConnectionFailures() {
-        assertFalse(SeelApiClient.getInstance(context).eventsHttpClient().retryOnConnectionFailure());
+    public void eventsClientKeepsOkHttpStalePooledConnectionRecovery() {
+        assertTrue(SeelApiClient.getInstance(context).eventsHttpClient().retryOnConnectionFailure());
     }
 
     @Test
-    public void eventPostIsNotReplayedAfterConnectionDrop() throws Exception {
-        server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST));
+    public void eventAfterIdleKeepAliveCloseIsStillDelivered() throws Exception {
+        server.enqueue(new MockResponse().setBody("{}").setSocketPolicy(SocketPolicy.DISCONNECT_AT_END));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+        OkHttpClient events = SeelApiClient.getInstance(context).eventsHttpClient();
+
+        for (int i = 0; i < 2; i++) {
+            Request post = new Request.Builder()
+                    .url(server.url("/v1/ecommerce/events"))
+                    .post(RequestBody.create("{}", MediaType.get("application/json")))
+                    .build();
+            try (Response response = events.newCall(post).execute()) {
+                assertEquals(200, response.code());
+            }
+        }
+    }
+
+    @Test
+    public void everyCreateEventsCallCarriesAFreshEventId() throws Exception {
+        String base = server.url("/").toString();
+        SeelApiClient.getInstance(context).reinitialize(base.substring(0, base.length() - 1));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
         server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
 
-        Request post = new Request.Builder()
-                .url(server.url("/v1/ecommerce/events"))
-                .post(RequestBody.create("{}", MediaType.get("application/json")))
-                .build();
-        try (Response ignored = SeelApiClient.getInstance(context).eventsHttpClient().newCall(post).execute()) {
-            fail("expected the dropped connection to surface as an IOException");
-        } catch (IOException expected) {
+        for (int i = 0; i < 2; i++) {
+            CountDownLatch done = new CountDownLatch(1);
+            SeelWidgetSDK.getInstance().createEvents(new EventsRequest(),
+                    new SeelApiClient.SeelApiCallback<EventsResponse>() {
+                        @Override
+                        public void onSuccess(EventsResponse response) {
+                            done.countDown();
+                        }
+
+                        @Override
+                        public void onError(NetworkError e, String message) {
+                            done.countDown();
+                        }
+                    });
+            assertTrue(TestSupport.awaitWhileIdlingMain(done, 10_000));
         }
 
-        assertEquals(1, server.getRequestCount());
+        Pattern id = Pattern.compile("\"event_id\":\"([^\"]+)\"");
+        Matcher first = id.matcher(server.takeRequest().getBody().readUtf8());
+        Matcher second = id.matcher(server.takeRequest().getBody().readUtf8());
+        assertTrue(first.find());
+        assertTrue(second.find());
+        assertNotEquals(first.group(1), second.group(1));
     }
 
     @Test

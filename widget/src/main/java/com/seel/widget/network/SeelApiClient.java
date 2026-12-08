@@ -47,8 +47,6 @@ public class SeelApiClient {
     private Context context;
     private OkHttpClient okHttpClient;
     private OkHttpClient eventsHttpClient;
-    @VisibleForTesting
-    static String logBaseUrlOverride;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private boolean isInitialized = false;
     
@@ -57,7 +55,7 @@ public class SeelApiClient {
             throw new IllegalArgumentException("Context cannot be null");
         }
         this.context = context.getApplicationContext();
-        initializeRetrofit();
+        initializeRetrofit(null);
     }
     
     /**
@@ -85,7 +83,7 @@ public class SeelApiClient {
     /**
      * Initialize Retrofit with improved error handling
      */
-    private void initializeRetrofit() {
+    private void initializeRetrofit(@Nullable String logBaseUrlOverride) {
         try {
             // Create logging interceptor with conditional logging
             HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor(message -> {
@@ -137,7 +135,10 @@ public class SeelApiClient {
                     .callTimeout(Constants.CALL_TIMEOUT, TimeUnit.MILLISECONDS)
                     .build();
 
-            // A replayed event POST double-counts analytics, so events get one attempt only.
+            // No app-level retry interceptor, so a failed event is not replayed by us. OkHttp's own
+            // recovery stays on so the first event after an idle keep-alive is not lost to a stale
+            // pooled connection; every createEvents call carries a fresh event_id so the server can
+            // drop the rare duplicate when OkHttp resends after a post-send IO failure.
             this.eventsHttpClient = baseClient.newBuilder()
                     .addInterceptor(loggingInterceptor)
                     // OkHttp replays a 503 that carries Retry-After: 0; hiding the header keeps one attempt.
@@ -147,7 +148,7 @@ public class SeelApiClient {
                                 ? response.newBuilder().removeHeader("Retry-After").build()
                                 : response;
                     })
-                    .retryOnConnectionFailure(false)
+                    .retryOnConnectionFailure(true)
                     .build();
 
             // Retrofit picks its callback thread from the runtime it detects; pin it so integrators
@@ -348,7 +349,13 @@ public class SeelApiClient {
      */
     public void reinitialize() {
         Log.i(TAG, "Reinitializing API client");
-        initializeRetrofit();
+        initializeRetrofit(null);
+    }
+
+    /** Lets tests point the events client at a mock server without any static state. */
+    @VisibleForTesting
+    void reinitialize(@Nullable String logBaseUrl) {
+        initializeRetrofit(logBaseUrl);
     }
     
     /**

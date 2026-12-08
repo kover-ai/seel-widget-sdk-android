@@ -47,14 +47,22 @@ class SeelWFPWidgetTest {
     @Volatile private var rejectQuotes = false
     @Volatile private var failQuotes = false
     @Volatile private var holdQuotes: CountDownLatch? = null
+    private val heldCarts = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
+    private val failingCarts = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     @Before
     fun setUp() {
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = when {
-                holdQuotes?.await(5, TimeUnit.SECONDS) == false -> MockResponse().setResponseCode(504)
-                failQuotes -> MockResponse().setResponseCode(400)
-                else -> MockResponse().setBody(if (rejectQuotes) REJECTED_QUOTE else ACCEPTED_QUOTE)
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val cart = CART_ID.find(request.body.readUtf8())?.groupValues?.get(1)
+                heldCarts[cart]?.await(5, TimeUnit.SECONDS)
+                return when {
+                    holdQuotes?.await(5, TimeUnit.SECONDS) == false -> MockResponse().setResponseCode(504)
+                    failQuotes || cart in failingCarts -> MockResponse().setResponseCode(400)
+                    else -> MockResponse().setBody(
+                        (if (rejectQuotes) REJECTED_QUOTE else ACCEPTED_QUOTE).replace("q_1", "q_$cart"),
+                    )
+                }
             }
         }
         server.start()
@@ -322,6 +330,61 @@ class SeelWFPWidgetTest {
         awaitUntil { error != null }
     }
 
+    @Test
+    fun staleQuoteResponseIsNotForwardedToOnQuoteResult() {
+        val results = java.util.Collections.synchronizedList(mutableListOf<String>())
+        var cartId by mutableStateOf("cart_1")
+        val gate = CountDownLatch(1)
+        heldCarts["cart_1"] = gate
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor(cartId),
+                optedIn = true,
+                onOptedInChange = {},
+                onQuoteResult = object : SeelApiClient.SeelApiCallback<QuotesResponse> {
+                    override fun onSuccess(response: QuotesResponse) { results.add("ok:" + response.quoteID) }
+                    override fun onError(error: NetworkError, message: String?) { results.add("err") }
+                },
+            )
+        }
+        awaitUntil { server.requestCount == 1 }
+
+        cartId = "cart_2"
+        awaitUntil { results.isNotEmpty() }
+        gate.countDown()
+        pumpFor(1_500)
+
+        assertEquals("the older request resolving last must not reach the caller", listOf("ok:q_cart_2"), results)
+    }
+
+    @Test
+    fun staleQuoteErrorIsNotForwardedToOnQuoteResult() {
+        val results = java.util.Collections.synchronizedList(mutableListOf<String>())
+        var cartId by mutableStateOf("cart_1")
+        val gate = CountDownLatch(1)
+        heldCarts["cart_1"] = gate
+        failingCarts.add("cart_1")
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor(cartId),
+                optedIn = true,
+                onOptedInChange = {},
+                onQuoteResult = object : SeelApiClient.SeelApiCallback<QuotesResponse> {
+                    override fun onSuccess(response: QuotesResponse) { results.add("ok:" + response.quoteID) }
+                    override fun onError(error: NetworkError, message: String?) { results.add("err") }
+                },
+            )
+        }
+        awaitUntil { server.requestCount == 1 }
+
+        cartId = "cart_2"
+        awaitUntil { results.isNotEmpty() }
+        gate.countDown()
+        pumpFor(1_500)
+
+        assertEquals(listOf("ok:q_cart_2"), results)
+    }
+
     private fun quoteFor(cartId: String) = QuotesRequest().apply {
         setCartID(cartId)
         setMerchantID("m_1")
@@ -341,6 +404,15 @@ class SeelWFPWidgetTest {
 
     private fun drainMain() = shadowOf(Looper.getMainLooper()).idle()
 
+    private fun pumpFor(ms: Long) {
+        val deadline = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < deadline) {
+            rule.waitForIdle()
+            drainMain()
+            Thread.sleep(10)
+        }
+    }
+
     // Robolectric's waitUntil advances a virtual clock, but quote responses arrive on real OkHttp threads.
     private fun awaitUntil(timeoutMs: Long = 10_000, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -354,6 +426,7 @@ class SeelWFPWidgetTest {
     }
 
     private companion object {
+        val CART_ID = Regex("\"cart_id\"\\s*:\\s*\"([^\"]+)\"")
         const val ACCEPTED_QUOTE = """{"quote_id":"q_1","cart_id":"cart_1","merchant_id":"m_1","type":"seel-wfp",
             "price":2.99,"currency":"USD","status":"accepted","is_default_on":true,
             "extra_info":{"widget_title":"Worry-Free Purchase","display_widget_text":["line one"]}}"""

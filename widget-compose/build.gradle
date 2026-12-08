@@ -47,8 +47,8 @@ dependencies {
     api project(':widget')
 
     // Lowest versions the wrapper needs; a host app on a newer Compose resolves its own.
-    implementation 'androidx.compose.runtime:runtime:1.5.4'
-    implementation 'androidx.compose.ui:ui:1.5.4'
+    api 'androidx.compose.runtime:runtime:1.5.4'
+    api 'androidx.compose.ui:ui:1.5.4'
     implementation 'com.google.code.gson:gson:2.13.1'
 
     testImplementation 'junit:junit:4.13.2'
@@ -57,7 +57,7 @@ dependencies {
     testImplementation 'androidx.compose.ui:ui-test-junit4:1.5.4'
     testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
     // Registers the ComponentActivity that createComposeRule launches under Robolectric.
-    debugImplementation 'androidx.compose.ui:ui-test-manifest:1.5.4'
+    testImplementation 'androidx.compose.ui:ui-test-manifest:1.5.4'
 }
 
 mavenPublishing {
