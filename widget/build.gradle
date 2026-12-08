@@ -92,8 +92,10 @@ dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
 
     // Network
-    implementation 'com.squareup.retrofit2:retrofit:2.9.0'
-    implementation 'com.squareup.retrofit2:converter-gson:2.9.0'
+    implementation 'com.squareup.retrofit2:retrofit:2.12.0'
+    implementation 'com.squareup.retrofit2:converter-gson:2.12.0'
+    // The SDK imports gson itself; a direct floor keeps CVE-2022-25647 out even if converter-gson moves.
+    implementation 'com.google.code.gson:gson:2.13.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
 
@@ -105,6 +107,8 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.mockito:mockito-core:5.8.0'
     testImplementation 'org.robolectric:robolectric:4.11.1'
+    testImplementation 'androidx.test:core:1.5.0'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
 
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
@@ -136,6 +140,11 @@ mavenPublishing {
             url = 'https://github.com/kover-ai/seel-widget-sdk-android.git'
         }
     }
+}
+
+// A release must not ship a dependency that blocks host upgrades or lowers the gson floor.
+tasks.matching { it.name == 'check' || it.name.startsWith('publish') }.configureEach {
+    dependsOn rootProject.tasks.named('verifyPublishedDependencies')
 }
 
 signing {

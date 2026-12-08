@@ -1,6 +1,8 @@
 package com.seel.widget;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import java.util.UUID;
 
 import com.seel.widget.core.SeelClient;
@@ -17,6 +19,7 @@ import com.seel.widget.network.SeelApiClient;
 public class SeelWidgetSDK {
     
     private static SeelWidgetSDK instance;
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private SeelClient seelClient;
     
     private SeelWidgetSDK() {
@@ -86,22 +89,26 @@ public class SeelWidgetSDK {
         if (callback == null) return;
 
         if (!isConfigured()) {
-            callback.onError(NetworkError.CONFIGURATION_ERROR, "SDK not configured");
+            postError(callback, "SDK not configured");
             return;
         }
         
         Context context = seelClient.getContext();
         if (context == null) {
-            callback.onError(NetworkError.CONFIGURATION_ERROR, "Context not available");
+            postError(callback, "Context not available");
             return;
         }
 
         if (event == null) {
-            callback.onError(NetworkError.CONFIGURATION_ERROR, "Event request cannot be null");
+            postError(callback, "Event request cannot be null");
             return;
         }
 
         event.setEventID(UUID.randomUUID().toString());
         SeelApiClient.getInstance(context).createEvents(event, callback);
+    }
+
+    private static void postError(SeelApiClient.SeelApiCallback<EventsResponse> callback, String message) {
+        MAIN_HANDLER.post(() -> callback.onError(NetworkError.CONFIGURATION_ERROR, message));
     }
 }

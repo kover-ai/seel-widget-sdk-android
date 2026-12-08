@@ -389,20 +389,4 @@ public class SeelWFPView extends LinearLayout {
         editor.putLong(Constants.OPTED_OPERATION_TIME_KEY, System.currentTimeMillis());
         editor.apply();
     }
-
-    private Boolean localOptedIn(String cartID) {
-        SharedPreferences sharedPreferences = getContext().getSharedPreferences(Constants.SEEL_SHARED_PREFERENCES_NAME, MODE_PRIVATE);
-        if (cartID != null && cartID.equals(sharedPreferences.getString(Constants.CART_ID_KEY, null))) {
-            return sharedPreferences.getBoolean(Constants.OPTED_VALUE_KEY, toggleIsOn);
-        }
-        if (SeelWFPView.optedValidTime > 0) {
-            long currentTimeMillis = System.currentTimeMillis();
-            long optedOperationTime = sharedPreferences.getLong(Constants.OPTED_OPERATION_TIME_KEY, -1);
-            long optedExpireTime = optedOperationTime > 0 ? (optedOperationTime + SeelWFPView.optedValidTime * 1000L) : 0;
-            if (optedOperationTime < 0 || optedExpireTime <= currentTimeMillis) {
-                return null;
-            }
-        }
-        return sharedPreferences.getBoolean(Constants.OPTED_VALUE_KEY, toggleIsOn);
-    }
 }

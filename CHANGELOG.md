@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+- Security: bump Retrofit and converter-gson to 2.12.0 so gson resolves to 2.13.1 (was 2.8.5, CVE-2022-25647)
+- **Breaking (behaviour):** `SeelClient.loadConfiguration` no longer restores the API key. Security: API key is kept in memory only; it is no longer saved to SharedPreferences, and a key saved by earlier versions is deleted on `configure` / `loadConfiguration`. Call `configure` on every app start
+- Security: `X-Seel-Api-Key` is redacted from DEVELOPMENT HTTP logs
+- Networking: only network failures and 5xx responses are retried (up to 3 attempts, exponential backoff with jitter, about 10s cap per call); 4xx responses are returned at once (OkHttp itself replays a 408 once); event POSTs get no app-level retry (OkHttp's own stale-connection recovery stays on, and every event carries a fresh `event_id` for server dedupe)
+- Callbacks from `SeelWidgetSDK.createEvents` and `SeelApiClient` are always delivered on the main thread, including validation errors
+- Add optional `seel-widget-sdk-compose` artifact: `SeelWFPWidget` composable over `SeelWFPView`. The shopper's choice is hoisted to the caller and survives rotation, coverage is reported separately, a quote is only refetched when its content or `refreshKey` changes
+- Dependencies: declare gson 2.13.1 directly as the floor; all dependencies stay plain version requirements so a host app's newer versions win. New `verifyPublishedDependencies` task (run by `check` and every publish task) fails on a strict pin or a gson floor below 2.13.1
+- Add unit tests for retry policy, key storage, callback thread, quote parsing and the Compose wrapper
+
 ## Version 1.1.0
 - Refine EBTH widget and info modal font weights, sizes, and formatting
 

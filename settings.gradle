@@ -15,6 +15,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Seel Widget SDK"
 include ':widget'
+include ':widget-compose'
 include ':example'
 
 

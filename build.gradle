@@ -12,6 +12,50 @@ ext {
     version = '1.1.0'
 }
 
+// Host apps (Torrid ships newer appcompat, material, Compose, OkHttp, Retrofit, gson) must be able
+// to resolve their own versions, and gson must never drop below the CVE-2022-25647 fix.
+def publishedModules = [':widget', ':widget-compose']
+def gsonFloor = '2.13.1'
+tasks.register('verifyPublishedDependencies') {
+    dependsOn publishedModules.collect { "${it}:generateMetadataFileForMavenPublication" }
+    def metadataFiles = publishedModules.collect { project(it).layout.buildDirectory.file('publications/maven/module.json') }
+    doLast {
+        def problems = []
+        metadataFiles.each { fileProvider ->
+            def file = fileProvider.get().asFile
+            def json = new groovy.json.JsonSlurper().parse(file)
+            json.variants.each { variant ->
+                ((variant.dependencies ?: []) + (variant.dependencyConstraints ?: [])).each { dep ->
+                    def coordinates = "${dep.group}:${dep.module}"
+                    def version = dep.version ?: [:]
+                    if (version.strictly || version.rejects || dep.endorseStrictVersions) {
+                        problems << "${file}: ${coordinates} pins its version (${version}); host apps could not upgrade it"
+                    }
+                    if (coordinates == 'com.google.code.gson:gson'
+                            && compareVersions(version.requires ?: '0', gsonFloor) < 0) {
+                        problems << "${file}: gson ${version.requires} is below ${gsonFloor} (CVE-2022-25647)"
+                    }
+                }
+            }
+            if (!json.variants.any { v -> v.dependencies?.any { it.group == 'com.google.code.gson' } }) {
+                problems << "${file}: gson ${gsonFloor} floor is not declared"
+            }
+        }
+        if (problems) throw new GradleException(problems.join('\n'))
+    }
+}
+
+static int compareVersions(String a, String b) {
+    def pa = a.tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+    def pb = b.tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+    for (int i = 0; i < Math.max(pa.size(), pb.size()); i++) {
+        int x = i < pa.size() ? pa[i] : 0
+        int y = i < pb.size() ? pb[i] : 0
+        if (x != y) return x <=> y
+    }
+    return 0
+}
+
 tasks.register('clean', Delete) {
     delete rootProject.buildDir
 }
