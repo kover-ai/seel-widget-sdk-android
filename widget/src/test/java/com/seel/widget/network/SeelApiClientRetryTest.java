@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.seel.widget.SeelWidgetSDK;
 import com.seel.widget.TestSupport;
+import com.seel.widget.core.Constants;
 import com.seel.widget.core.SeelClient;
 import com.seel.widget.core.SeelEnvironment;
 import com.seel.widget.models.EventsRequest;
@@ -134,6 +135,17 @@ public class SeelApiClientRetryTest {
     }
 
     @Test
+    public void serverErrorWithRetryAfterZeroStillStopsAtMaxAttempts() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            server.enqueue(new MockResponse().setResponseCode(503).setHeader("Retry-After", "0"));
+        }
+
+        quote();
+
+        assertEquals(Constants.MAX_RETRY_ATTEMPTS, server.getRequestCount());
+    }
+
+    @Test
     public void networkFailureIsRetried() throws Exception {
         server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START));
         server.enqueue(new MockResponse().setResponseCode(200).setBody("{\"quote_id\":\"q2\"}"));
@@ -211,6 +223,41 @@ public class SeelApiClientRetryTest {
                 assertEquals(200, response.code());
             }
         }
+    }
+
+    @Test
+    public void directApiClientCreateEventsFillsMissingEventIdAndKeepsAnExistingOne() throws Exception {
+        String base = server.url("/").toString();
+        SeelApiClient.getInstance(context).reinitialize(base.substring(0, base.length() - 1));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("{}"));
+
+        EventsRequest withoutId = new EventsRequest();
+        EventsRequest withId = new EventsRequest();
+        withId.setEventID("evt_caller");
+        for (EventsRequest request : new EventsRequest[] {withoutId, withId}) {
+            CountDownLatch done = new CountDownLatch(1);
+            SeelApiClient.getInstance(context).createEvents(request,
+                    new SeelApiClient.SeelApiCallback<EventsResponse>() {
+                        @Override
+                        public void onSuccess(EventsResponse response) {
+                            done.countDown();
+                        }
+
+                        @Override
+                        public void onError(NetworkError e, String message) {
+                            done.countDown();
+                        }
+                    });
+            assertTrue(TestSupport.awaitWhileIdlingMain(done, 10_000));
+        }
+
+        Pattern id = Pattern.compile("\"event_id\":\"([^\"]+)\"");
+        Matcher first = id.matcher(server.takeRequest().getBody().readUtf8());
+        Matcher second = id.matcher(server.takeRequest().getBody().readUtf8());
+        assertTrue("a request without an id must get one", first.find());
+        assertTrue(second.find());
+        assertEquals("evt_caller", second.group(1));
     }
 
     @Test

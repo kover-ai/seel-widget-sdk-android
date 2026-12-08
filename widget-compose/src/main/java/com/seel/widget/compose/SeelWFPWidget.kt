@@ -38,9 +38,13 @@ import com.seel.widget.ui.SeelWFPView
  * content is re-serialized on every recomposition to compare it, so a field that changes over time
  * (a timestamp, a random id) makes the widget request a new quote each time.
  *
+ * Pass a new [QuotesRequest] instance when the cart changes: editing one in place does not trigger
+ * a recomposition, so the change is not seen.
+ *
  * After a failed quote (reported to [onQuoteResult]) the widget hides; pass a new [refreshKey] to
- * request the same content again. Only the result of the quote currently shown reaches
- * [onQuoteResult]; a superseded request that resolves late is dropped.
+ * request the same content again. Use a value whose equality and `toString()` both change, such as
+ * a counter. Only the result of the quote currently shown reaches [onQuoteResult]; a superseded
+ * request that resolves late is dropped.
  *
  * @param update runs on every recomposition, for [SeelWFPView] styling such as colors or corner radius.
  */
@@ -94,6 +98,11 @@ fun SeelWFPWidget(
             if (quoteKey != host.requestedQuoteKey) {
                 val token = ++host.requestToken
                 host.loading = true
+                // The view only reports at the end of a load, so without this the previous cart's
+                // quote would stay applied to the cart while the new one is in flight.
+                val previous = host.lastResponse
+                host.lastResponse = null
+                if (previous != null && !previous.isRejected) currentOnCoverageChange(false, null)
                 val callback = object : SeelApiClient.SeelApiCallback<QuotesResponse> {
                     // SeelWFPView still reports superseded responses to its callback; the caller must
                     // only see the result of the quote the widget is showing.

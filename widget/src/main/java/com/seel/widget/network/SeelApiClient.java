@@ -123,6 +123,14 @@ public class SeelApiClient {
 
             OkHttpClient baseClient = new OkHttpClient.Builder()
                     .addInterceptor(authInterceptor)
+                    // OkHttp replays a 503 that carries Retry-After: 0 on its own, which would bypass our
+                    // attempt cap; hiding the header leaves retries to RetryInterceptor and the events client.
+                    .addNetworkInterceptor(chain -> {
+                        Response response = chain.proceed(chain.request());
+                        return response.code() == 503
+                                ? response.newBuilder().removeHeader("Retry-After").build()
+                                : response;
+                    })
                     .connectTimeout(Constants.REQUEST_TIMEOUT, TimeUnit.MILLISECONDS)
                     .readTimeout(Constants.READ_TIMEOUT, TimeUnit.MILLISECONDS)
                     .writeTimeout(Constants.WRITE_TIMEOUT, TimeUnit.MILLISECONDS)
@@ -141,13 +149,6 @@ public class SeelApiClient {
             // drop the rare duplicate when OkHttp resends after a post-send IO failure.
             this.eventsHttpClient = baseClient.newBuilder()
                     .addInterceptor(loggingInterceptor)
-                    // OkHttp replays a 503 that carries Retry-After: 0; hiding the header keeps one attempt.
-                    .addNetworkInterceptor(chain -> {
-                        Response response = chain.proceed(chain.request());
-                        return response.code() == 503
-                                ? response.newBuilder().removeHeader("Retry-After").build()
-                                : response;
-                    })
                     .retryOnConnectionFailure(true)
                     .build();
 
@@ -258,6 +259,11 @@ public class SeelApiClient {
             return;
         }
         
+        // Direct callers skip SeelWidgetSDK; the id is what lets the server drop an OkHttp resend.
+        if (eventsRequest.getEventID() == null || eventsRequest.getEventID().isEmpty()) {
+            eventsRequest.setEventID(java.util.UUID.randomUUID().toString());
+        }
+
         SeelLogger.debug(TAG, "Creating events");
         
         Call<EventsResponse> call = logApiService.createEvents(eventsRequest);

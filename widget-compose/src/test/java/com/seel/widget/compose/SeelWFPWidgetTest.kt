@@ -331,6 +331,31 @@ class SeelWFPWidgetTest {
     }
 
     @Test
+    fun coverageIsClearedWhileANewCartQuoteLoads() {
+        var cartId by mutableStateOf("cart_1")
+        val coverage = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        rule.setContent {
+            SeelWFPWidget(
+                quote = quoteFor(cartId),
+                optedIn = true,
+                onOptedInChange = {},
+                onCoverageChange = { covered, _ -> coverage.add(covered) },
+            )
+        }
+        awaitUntil { coverage.lastOrNull() == true }
+
+        val gate = CountDownLatch(1)
+        heldCarts["cart_2"] = gate
+        cartId = "cart_2"
+        awaitUntil { server.requestCount == 2 }
+        pumpFor(300)
+        assertEquals("the old cart's quote must not stay applied while the new one loads", false, coverage.last())
+
+        gate.countDown()
+        awaitUntil { coverage.lastOrNull() == true }
+    }
+
+    @Test
     fun staleQuoteResponseIsNotForwardedToOnQuoteResult() {
         val results = java.util.Collections.synchronizedList(mutableListOf<String>())
         var cartId by mutableStateOf("cart_1")
