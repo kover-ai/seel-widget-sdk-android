@@ -43,7 +43,7 @@ You do not have access to Seel's repository, so Seel sends you this folder. A fo
 
 1. Copy the Kotlin files (except fixtures and the example screens if you have your own) into a package in your app module and change the `package` line.
 2. Copy `ic_torrid_*.xml` into your `res/drawable`. The layouts reference them as `R.drawable.ic_torrid_*`, so fix the `import ...example.R` line to your own `R`.
-3. Before you delete `TorridFixtures`, replace its two uses in `TorridBagState`: pass your real cart subtotal instead of the `TorridFixtures.BAG_SUBTOTAL` default, and return your own message instead of `TorridFixtures.mixedCartReason(productName)`. Real screens use the quote the SDK fetches, not the fixture.
+3. Before you delete `TorridFixtures`, replace its two uses in `TorridBagState`: pass your real cart subtotal instead of the `TorridFixtures.BAG_SUBTOTAL` default, and return your own message instead of `TorridFixtures.mixedCartReason(productName)`. Real screens use the quote the SDK fetches, not the fixture. If you copy the reference screens too, `TorridCard` in `TorridScreens.kt` also builds its request from the fixture; give it your own `QuotesRequest`.
 4. Configure the SDK once at startup, before any screen shows a card (`SeelWidgetSDK.getInstance().configure(context, apiKey)`). The example activity finishes itself when the SDK is not configured, which also covers process restore.
 
 ## 4. Theme
@@ -163,7 +163,7 @@ Torrid owns: colours, fonts, corner radii, layout, spacing, icons, button copy t
 - Hardcode policy copy or figures ($6.00, 90 days, the eligibility sentence). The fixture contains them only as placeholders.
 - Keep a second opted-in flag next to `TorridBagState.optedIn`.
 - Call `SeelWFPView.setCornerRadius` while these layouts are in use. It replaces the card background and drops the fill and border; set the radius with `setCardCornerRadiusDp` in the theme instead.
-- Show Checkout+ when the quote is not accepted. The holder's `price` is null unless `status == "accepted"` and not loading, and the cards hide a quote that is not accepted (they show a spinner while loading with no quote yet).
+- Show Checkout+ when the quote is not accepted. The holder's `price` is null unless `status == "accepted"` and not loading, and the cards hide a quote that is not accepted (the cart card shows a spinner while loading with no quote yet).
 
 ## 9. Screenshots
 
