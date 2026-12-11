@@ -61,6 +61,10 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+
+    // The Torrid screens are Compose; widget-compose only exposes runtime and ui.
+    implementation 'androidx.compose.foundation:foundation:1.5.4'
+    implementation 'androidx.activity:activity-compose:1.8.0'
     
     // Network - Required by SDK
     implementation 'com.squareup.retrofit2:retrofit:2.9.0'
@@ -77,6 +81,9 @@ dependencies {
     testImplementation 'org.robolectric:robolectric:4.11.1'
     testImplementation 'androidx.test:core:1.5.0'
     testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'androidx.compose.ui:ui-test-junit4:1.5.4'
+    // An app module merges the ComponentActivity that createComposeRule launches only from debugImplementation.
+    debugImplementation 'androidx.compose.ui:ui-test-manifest:1.5.4'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
 }
