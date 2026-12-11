@@ -43,7 +43,7 @@ You do not have access to Seel's repository, so Seel sends you this folder. A fo
 
 1. Copy the Kotlin files (except fixtures and the example screens if you have your own) into a package in your app module and change the `package` line.
 2. Copy `ic_torrid_*.xml` into your `res/drawable`. The layouts reference them as `R.drawable.ic_torrid_*`, so fix the `import ...example.R` line to your own `R`.
-3. Delete `TorridFixtures`, or keep it for previews. Real screens use the quote the SDK fetches, not the fixture.
+3. Before you delete `TorridFixtures`, replace its two uses in `TorridBagState`: pass your real cart subtotal instead of the `TorridFixtures.BAG_SUBTOTAL` default, and return your own message instead of `TorridFixtures.mixedCartReason(productName)`. Real screens use the quote the SDK fetches, not the fixture.
 4. Configure the SDK once at startup, before any screen shows a card (`SeelWidgetSDK.getInstance().configure(context, apiKey)`). The example activity finishes itself when the SDK is not configured, which also covers process restore.
 
 ## 4. Theme
@@ -63,7 +63,20 @@ SeelTheme.defaultTheme().toBuilder()
 
 Other setters: `setPrimaryButtonText`, `setSecondaryButtonBackground`, `setSecondaryButtonText`, `setSecondaryButtonBorder`, `setDisabledButtonBackground`, `setDisabledButtonText`, `setTextPrimary`, `setTextSecondary`, `setCardBackground`, `setCardHeaderBackground`, `setCardBorder`, `setLink`, and a `Typeface` plus `TextSizeSp` pair for each of title, body, caption, button title and button subtitle.
 
-Brand font: replace the marked `setTitleTypeface` line, and set the body, caption and button setters the same way, for example `.setBodyTypeface(ResourcesCompat.getFont(context, R.font.torrid_sans)!!)`. Both cards and the button view read fonts from the theme, so one place changes everything.
+Brand font: replace the marked `setTitleTypeface` line, and set the body, caption and button setters the same way, for example `.setBodyTypeface(ResourcesCompat.getFont(context, R.font.torrid_sans)!!)`. `R.font.torrid_sans` is a placeholder: add your own font file under `res/font` and use its name (`context` is any `Context`). Both cards and the button view read fonts from the theme, so one place changes everything.
+
+Button copy is part of the theme too. Placeholders are filled live from the state:
+
+```kotlin
+.setCheckoutPlusCopy(
+    SeelCheckoutPlusCopy.Builder()
+        .setPrimaryTitle("CHECKOUT+ | {total}")
+        .setPrimarySubtitle("{subtotal} + {price} {name}")
+        .setDisabledTitle("CHECKOUT+")
+        .setSecondaryTitle("CHECKOUT | {subtotal}")
+        .build()
+)
+```
 
 Two constants are example-only and live in `TorridTheme`, not in the SDK: `CHECKOUT_CARD_BACKGROUND` (the tinted checkout card fill) and `CHECKBOX_BORDER` (unchecked box outline). Change them freely.
 
@@ -75,9 +88,9 @@ A layout provider replaces the built-in card. The interface is `WFPWidgetLayoutP
 
 ```kotlin
 interface WFPWidgetLayoutProvider {
-    fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions) // once: add your views
-    fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData)      // every data change
-    fun defaults(): WFPWidgetDefaults                                      // optional, e.g. showDisclaimer = false
+    fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions)
+    fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData)
+    fun defaults(): WFPWidgetDefaults
 }
 ```
 
@@ -94,7 +107,7 @@ Inject it on the view, before `setup`:
 
 ```kotlin
 SeelWFPView(context).apply {
-    setLayoutProvider(provider)   // same instance again is a no-op; null restores the built-in card
+    setLayoutProvider(provider)   // recomposition passes the same instance, so a repeat call must not rebuild
     bindTo(state)
     setup(request, null)
 }
@@ -149,7 +162,8 @@ Torrid owns: colours, fonts, corner radii, layout, spacing, icons, button copy t
 - Hardcode prices, totals or price labels. Format the quote's price with `FormatMoney` and let the copy templates fill `{price}`, `{subtotal}` and `{total}`.
 - Hardcode policy copy or figures ($6.00, 90 days, the eligibility sentence). The fixture contains them only as placeholders.
 - Keep a second opted-in flag next to `TorridBagState.optedIn`.
-- Show Checkout+ when the quote is not accepted. The holder's `price` is null unless `status == "accepted"` and not loading, and the cards hide themselves the same way.
+- Call `SeelWFPView.setCornerRadius` while these layouts are in use. It replaces the card background and drops the fill and border; set the radius with `setCardCornerRadiusDp` in the theme instead.
+- Show Checkout+ when the quote is not accepted. The holder's `price` is null unless `status == "accepted"` and not loading, and the cards hide a quote that is not accepted (they show a spinner while loading with no quote yet).
 
 ## 9. Screenshots
 
