@@ -148,4 +148,10 @@ class TorridCartCardLayoutTest {
         host.load(TorridFixtures.QUOTE_JSON)
         assertFalse(view.all<ProgressBar>().single().visibleToUser())
     }
+
+    @Test
+    fun hiddenForAnUnknownQuoteStatus() {
+        host.load(unknownStatus(TorridFixtures.QUOTE_JSON))
+        assertEquals(View.GONE, view.visibility)
+    }
 }

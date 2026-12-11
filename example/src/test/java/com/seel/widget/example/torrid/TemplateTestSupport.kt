@@ -61,6 +61,8 @@ internal class QuoteHost(private val context: Context) {
 
 internal fun rejected(json: String) = json.replace("\"accepted\"", "\"rejected\"")
 
+internal fun unknownStatus(json: String) = json.replace("\"accepted\"", "\"declined\"")
+
 internal fun loadingData(toggleOn: Boolean, style: ToggleStyle = ToggleStyle.CHECKBOX_STYLE) =
     WFPWidgetLayoutData(null, true, style, toggleOn, null, null, null, true)
 

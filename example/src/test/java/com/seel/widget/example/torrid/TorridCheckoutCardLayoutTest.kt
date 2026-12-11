@@ -151,4 +151,11 @@ class TorridCheckoutCardLayoutTest {
         assertFalse(TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX).defaults().showDisclaimer)
         assertTrue(TorridCartCardLayout().defaults().showDisclaimer)
     }
+
+    @Test
+    fun hiddenForAnUnknownQuoteStatus() {
+        install(TorridCheckoutCardLayout.Mode.CHECKBOX)
+        host.load(unknownStatus(TorridFixtures.QUOTE_JSON))
+        assertEquals(View.GONE, view.visibility)
+    }
 }

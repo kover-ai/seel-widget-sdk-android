@@ -31,12 +31,13 @@ class TorridCartCardLayout(private val theme: SeelTheme = TorridTheme.make()) : 
     override fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions) {
         val ctx = container.context
         onInfoTapped = actions.onInfoTapped
+        // This provider owns the card background; a host calling setCornerRadius on the view would have
+        // SeelWFPView.applyBackground replace the border.
         container.background = GradientDrawable().apply {
             setColor(theme.cardBackground)
             setStroke(dp(ctx, 1), theme.cardBorder)
             cornerRadius = dp(ctx, theme.cardCornerRadiusDp.toInt()).toFloat()
         }
-        container.clipToOutline = true
 
         title = TorridCardParts.textView(ctx, theme.titleTextSizeSp, theme.titleTypeface, theme.textPrimary)
         spinner = ProgressBar(ctx, null, android.R.attr.progressBarStyleSmall).apply {

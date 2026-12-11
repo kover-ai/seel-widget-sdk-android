@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
 import com.seel.widget.core.FormatMoney
+import com.seel.widget.models.QuoteStatus
 import com.seel.widget.models.QuotesResponse
 import com.seel.widget.theme.SeelCheckoutPlusCopy
 import com.seel.widget.theme.SeelTheme
@@ -76,7 +77,7 @@ internal object TorridCardParts {
     }
 
     fun shouldShow(data: WFPWidgetLayoutData): Boolean =
-        data.quoteResponse?.let { !it.isRejected } ?: data.isLoading
+        data.quoteResponse?.let { it.status == QuoteStatus.ACCEPTED.getValue() } ?: data.isLoading
 
     fun View.visibleIf(show: Boolean) {
         visibility = if (show) View.VISIBLE else View.GONE
