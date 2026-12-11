@@ -339,6 +339,19 @@ See the `example` module for a complete implementation. The example demonstrates
 - PDP Banner with custom padding and corner radius
 - Opted-in state caching and display
 
+## Theme (experimental)
+
+`SeelTheme` holds the default look of the Seel widgets (colours, fonts, corner radii). It is immutable; copy it with `toBuilder()` to brand it. The API is experimental and may change.
+
+```java
+SeelTheme branded = SeelTheme.defaultTheme().toBuilder()
+        .setAccent(0xFFE4002B)
+        .setCardCornerRadiusDp(12f)
+        .build();
+```
+
+Default text and background pairs meet WCAG 4.5:1; keep that when overriding colours.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.
