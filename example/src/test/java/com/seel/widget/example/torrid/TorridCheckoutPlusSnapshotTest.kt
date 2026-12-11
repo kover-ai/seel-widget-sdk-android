@@ -2,6 +2,8 @@ package com.seel.widget.example.torrid
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,7 +27,10 @@ class TorridCheckoutPlusSnapshotTest {
 
     private fun snap(name: String, state: TorridBagState, theme: SeelTheme) = paparazzi.snapshot(name) {
         Box(Modifier.width(PIXEL_5_WIDTH_DP.dp).background(Color.White)) {
-            SeelCheckoutPlus(state.checkoutPlusState(), onCheckoutPlus = {}, onCheckout = {}, theme = theme)
+            SeelCheckoutPlus(
+                state.checkoutPlusState(), onCheckoutPlus = {}, onCheckout = {},
+                modifier = Modifier.fillMaxWidth().padding(16.dp), theme = theme,
+            )
         }
     }
 

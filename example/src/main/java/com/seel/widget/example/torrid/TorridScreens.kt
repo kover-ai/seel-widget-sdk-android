@@ -47,6 +47,8 @@ fun TorridBagScreen(
             state = state.checkoutPlusState(),
             onCheckoutPlus = { state.setOptedIn(true); onNavigate() },
             onCheckout = { state.setOptedIn(false); onNavigate() },
+            // AndroidView wraps its content by default, which shrinks the buttons to their label width.
+            modifier = Modifier.fillMaxWidth(),
             theme = theme,
         )
     }
