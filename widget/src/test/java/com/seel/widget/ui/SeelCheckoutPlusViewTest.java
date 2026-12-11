@@ -62,11 +62,8 @@ public class SeelCheckoutPlusViewTest {
     }
 
     private ProgressBar progress() {
-        ViewGroup p = (ViewGroup) primary();
-        for (int i = 0; i < p.getChildCount(); i++) {
-            if (p.getChildAt(i) instanceof ProgressBar) return (ProgressBar) p.getChildAt(i);
-        }
-        throw new AssertionError("no ProgressBar");
+        ViewGroup row = (ViewGroup) ((ViewGroup) primary()).getChildAt(0);
+        return (ProgressBar) row.getChildAt(0);
     }
 
     @Test
@@ -151,6 +148,39 @@ public class SeelCheckoutPlusViewTest {
         view.setTheme(SeelTheme.defaultTheme().toBuilder().setPrimaryButtonBackground(0xFF123456).build());
         GradientDrawable bg = (GradientDrawable) primary().getBackground();
         assertEquals(0xFF123456, bg.getColor().getDefaultColor());
+    }
+
+    @Test
+    public void loadingPrimaryIsNotTallerThanEnabledPrimary() {
+        view.setState(quoted().build());
+        layout();
+        int enabled = primary().getHeight();
+        view.setState(quoted().setLoading(true).build());
+        layout();
+        assertEquals(enabled, primary().getHeight());
+    }
+
+    @Test
+    public void loadingUsesDisabledColoursAndTintsSpinnerLikeTheText() {
+        SeelTheme theme = SeelTheme.defaultTheme();
+        view.setState(quoted().setLoading(true).build());
+        assertEquals(theme.getDisabledButtonText(), progress().getIndeterminateTintList().getDefaultColor());
+        GradientDrawable bg = (GradientDrawable) primary().getBackground();
+        assertEquals(theme.getDisabledButtonBackground(), bg.getColor().getDefaultColor());
+    }
+
+    @Test
+    public void buttonsReportTheButtonClassForAccessibility() {
+        assertEquals("android.widget.Button",
+                primary().createAccessibilityNodeInfo().getClassName().toString());
+        assertEquals("android.widget.Button",
+                secondary().createAccessibilityNodeInfo().getClassName().toString());
+    }
+
+    @Test
+    public void loadingAndOptedInKeepsSelectedInStateDescription() {
+        view.setState(quoted().setLoading(true).setOptedIn(true).build());
+        assertEquals("Loading, selected", primary().getStateDescription().toString());
     }
 
     @Test

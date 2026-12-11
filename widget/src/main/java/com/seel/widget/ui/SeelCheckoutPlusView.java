@@ -1,12 +1,15 @@
 package com.seel.widget.ui;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -23,6 +26,7 @@ public class SeelCheckoutPlusView extends LinearLayout {
 
     private static final int MIN_HEIGHT_DP = 48;
     private static final int GAP_DP = 8;
+    private static final int SPINNER_DP = 16;
 
     private final LinearLayout primary;
     private final TextView primaryTitle;
@@ -49,7 +53,14 @@ public class SeelCheckoutPlusView extends LinearLayout {
         primarySubtitle = label();
         progress = new ProgressBar(context);
         progress.setIndeterminate(true);
-        primary = button(primaryTitle, primarySubtitle, progress);
+        LinearLayout titleRow = new LinearLayout(context);
+        titleRow.setOrientation(HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        LayoutParams spinnerParams = new LayoutParams(dp(SPINNER_DP), dp(SPINNER_DP));
+        spinnerParams.setMarginEnd(dp(GAP_DP));
+        titleRow.addView(progress, spinnerParams);
+        titleRow.addView(primaryTitle, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        primary = button(titleRow, primarySubtitle);
         secondaryTitle = label();
         secondary = button(secondaryTitle);
 
@@ -97,20 +108,22 @@ public class SeelCheckoutPlusView extends LinearLayout {
         primary.setVisibility(r.primaryVisible ? VISIBLE : GONE);
         primary.setEnabled(r.primaryEnabled);
         primary.setSelected(state.isOptedIn());
-        int primaryBg = r.primaryEnabled || r.primaryLoading
+        int primaryBg = r.primaryEnabled
                 ? theme.getPrimaryButtonBackground() : theme.getDisabledButtonBackground();
-        int primaryFg = r.primaryEnabled || r.primaryLoading
+        int primaryFg = r.primaryEnabled
                 ? theme.getPrimaryButtonText() : theme.getDisabledButtonText();
         primary.setBackground(shape(primaryBg, radius, 0, 0));
         style(primaryTitle, r.primaryTitle, primaryFg, theme.getButtonTitleTypeface(), theme.getButtonTitleTextSizeSp());
         style(primarySubtitle, r.primarySubtitle, primaryFg,
                 theme.getButtonSubtitleTypeface(), theme.getButtonSubtitleTextSizeSp());
+        progress.setIndeterminateTintList(ColorStateList.valueOf(primaryFg));
         progress.setVisibility(r.primaryLoading ? VISIBLE : GONE);
 
         String description = r.primarySubtitle == null || r.primarySubtitle.isEmpty()
                 ? r.primaryTitle : r.primaryTitle + ", " + r.primarySubtitle;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            primary.setStateDescription(r.primaryLoading ? "Loading" : null);
+            String loading = state.isOptedIn() ? "Loading, selected" : "Loading";
+            primary.setStateDescription(r.primaryLoading ? loading : null);
         } else if (r.primaryLoading) {
             description += ", loading";
         }
@@ -141,7 +154,19 @@ public class SeelCheckoutPlusView extends LinearLayout {
     }
 
     private LinearLayout button(View... children) {
-        LinearLayout b = new LinearLayout(getContext());
+        LinearLayout b = new LinearLayout(getContext()) {
+            // TalkBack announces a clickable LinearLayout as a plain view without this role.
+            @Override
+            public CharSequence getAccessibilityClassName() {
+                return Button.class.getName();
+            }
+
+            @Override
+            public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(info);
+                info.setClassName(Button.class.getName());
+            }
+        };
         b.setOrientation(VERTICAL);
         b.setGravity(Gravity.CENTER);
         b.setClickable(true);
