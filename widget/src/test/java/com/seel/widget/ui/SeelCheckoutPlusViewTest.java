@@ -162,9 +162,12 @@ public class SeelCheckoutPlusViewTest {
 
     @Test
     public void loadingUsesDisabledColoursAndTintsSpinnerLikeTheText() {
-        SeelTheme theme = SeelTheme.defaultTheme();
+        // Default primary and disabled text are both white, so distinct colours make the tint check meaningful.
+        SeelTheme theme = SeelTheme.defaultTheme().toBuilder()
+                .setPrimaryButtonText(0xFF0000AA).setDisabledButtonText(0xFF00AA00).build();
+        view.setTheme(theme);
         view.setState(quoted().setLoading(true).build());
-        assertEquals(theme.getDisabledButtonText(), progress().getIndeterminateTintList().getDefaultColor());
+        assertEquals(0xFF00AA00, progress().getIndeterminateTintList().getDefaultColor());
         GradientDrawable bg = (GradientDrawable) primary().getBackground();
         assertEquals(theme.getDisabledButtonBackground(), bg.getColor().getDefaultColor());
     }
