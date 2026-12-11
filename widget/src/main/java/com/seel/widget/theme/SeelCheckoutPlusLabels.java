@@ -10,9 +10,7 @@ import java.math.RoundingMode;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Experimental, internal to the SDK: turns copy templates plus live cart state into button labels.
- */
+/** Experimental; public only so the view in com.seel.widget.ui can call it. */
 public final class SeelCheckoutPlusLabels {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z]+)\\}");
@@ -45,7 +43,7 @@ public final class SeelCheckoutPlusLabels {
         if (state.isLoading()) {
             return new Resolved(true, false, true, fill(disabledOrPrimary, state, copy), null, secondary);
         }
-        if (state.getQuotePrice() == null) {
+        if (!isFinite(state.getQuotePrice())) {
             return new Resolved(false, false, false, "", null, secondary);
         }
         if (!state.isEligible()) {
@@ -57,6 +55,11 @@ public final class SeelCheckoutPlusLabels {
         String subtitle = copy.getPrimarySubtitle();
         return new Resolved(true, true, false, fill(copy.getPrimaryTitle(), state, copy),
                 subtitle == null ? null : fill(subtitle, state, copy), secondary);
+    }
+
+    // A host NaN or Infinity is treated like a missing amount; BigDecimal.valueOf would throw on it.
+    private static boolean isFinite(@Nullable Double value) {
+        return value != null && !value.isNaN() && !value.isInfinite();
     }
 
     // valueOf goes through Double.toString, so 2.675 stays 2.675 instead of its binary expansion.
@@ -73,13 +76,15 @@ public final class SeelCheckoutPlusLabels {
 
     private static String fill(String template, SeelCheckoutPlusState state, SeelCheckoutPlusCopy copy) {
         String currency = state.getCurrency();
-        BigDecimal subtotal = BigDecimal.valueOf(state.getSubtotal());
-        Double quote = state.getQuotePrice();
+        double subtotal = state.getSubtotal();
+        boolean subtotalOk = isFinite(subtotal);
+        Double quote = isFinite(state.getQuotePrice()) ? state.getQuotePrice() : null;
 
-        String subtotalText = money(round2(state.getSubtotal()), currency);
+        String subtotalText = subtotalOk ? money(round2(subtotal), currency) : null;
         String priceText = quote == null ? null : money(round2(quote), currency);
-        String totalText = quote == null ? null
-                : money(subtotal.add(BigDecimal.valueOf(quote)).setScale(2, RoundingMode.HALF_UP), currency);
+        String totalText = quote == null || !subtotalOk ? null
+                : money(BigDecimal.valueOf(subtotal).add(BigDecimal.valueOf(quote))
+                        .setScale(2, RoundingMode.HALF_UP), currency);
         String name = state.getProductName();
         String nameText = name == null || name.isEmpty() ? copy.getDefaultProductName() : name;
 
@@ -89,7 +94,7 @@ public final class SeelCheckoutPlusLabels {
         while (m.find()) {
             String replacement;
             switch (m.group(1)) {
-                case "subtotal": replacement = subtotalText; break;
+                case "subtotal": replacement = subtotalText == null ? "" : subtotalText; break;
                 case "price": replacement = priceText == null ? "" : priceText; break;
                 case "total": replacement = totalText == null ? "" : totalText; break;
                 case "name": replacement = nameText; break;
@@ -99,7 +104,8 @@ public final class SeelCheckoutPlusLabels {
         }
         m.appendTail(out);
 
-        return out.toString().replaceAll(" {2,}", " ").trim();
+        // Only ' ' is collapsed and stripped, matching iOS so both SDKs print identical strings.
+        return out.toString().replaceAll(" {2,}", " ").replaceAll("^ | $", "");
     }
 
     private SeelCheckoutPlusLabels() {}

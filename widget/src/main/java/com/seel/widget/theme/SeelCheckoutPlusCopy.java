@@ -52,7 +52,7 @@ public final class SeelCheckoutPlusCopy {
         return new Builder(this);
     }
 
-    /** Experimental: mutable builder seeded with the default copy. */
+    /** Experimental. */
     public static final class Builder {
         @NonNull private String primaryTitle = "Checkout + {price} {name}";
         @Nullable private String primarySubtitle;

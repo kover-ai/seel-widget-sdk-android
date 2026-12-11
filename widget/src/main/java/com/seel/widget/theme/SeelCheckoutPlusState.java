@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Experimental: what the host knows about the cart and quote; the button labels are derived from it.
+ * Experimental.
  */
 public final class SeelCheckoutPlusState {
 
@@ -69,7 +69,7 @@ public final class SeelCheckoutPlusState {
         return new Builder(this);
     }
 
-    /** Experimental: mutable builder; eligible by default, no quote, not loading. */
+    /** Experimental. */
     public static final class Builder {
         private double subtotal;
         @NonNull private String currency = "USD";

@@ -104,7 +104,29 @@ public class SeelCheckoutPlusLabelsTest {
 
     @Test
     public void roundingSumsInDecimalNotBinary() {
-        assertEquals("$0.30", primary(base().setSubtotal(0.1).setQuotePrice(0.2), "{total}"));
+        // A double sum gives 0.01499..., which rounds to $0.01.
+        assertEquals("$0.02", primary(base().setSubtotal(0.001).setQuotePrice(0.014), "{total}"));
+    }
+
+    @Test
+    public void nonFiniteQuotePriceIsTreatedAsNoQuote() {
+        SeelCheckoutPlusLabels.Resolved r = resolve(base().setQuotePrice(Double.NaN));
+        assertFalse(r.primaryVisible);
+        assertEquals("CHECKOUT | $211.87", r.secondaryTitle);
+        assertFalse(resolve(base().setQuotePrice(Double.POSITIVE_INFINITY)).primaryVisible);
+    }
+
+    @Test
+    public void nonFiniteSubtotalRendersEmptyAmountsInsteadOfThrowing() {
+        SeelCheckoutPlusLabels.Resolved r = resolve(base().setSubtotal(Double.NaN));
+        assertEquals("CHECKOUT |", r.secondaryTitle);
+        assertEquals("CHECKOUT+ |", r.primaryTitle);
+        assertEquals("+ $1.98 Worry-Free Purchase®", r.primarySubtitle);
+    }
+
+    @Test
+    public void onlySpacesAreCollapsedAndStripped() {
+        assertEquals("\tA B\n", primary(base(), " \tA   B\n "));
     }
 
     @Test
