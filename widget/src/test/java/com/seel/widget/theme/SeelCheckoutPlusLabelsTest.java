@@ -127,6 +127,7 @@ public class SeelCheckoutPlusLabelsTest {
     @Test
     public void onlySpacesAreCollapsedAndStripped() {
         assertEquals("\tA B\n", primary(base(), " \tA   B\n "));
+        assertEquals("A \n", primary(base(), "A \n"));
     }
 
     @Test

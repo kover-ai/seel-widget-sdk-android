@@ -105,7 +105,7 @@ public final class SeelCheckoutPlusLabels {
         m.appendTail(out);
 
         // Only ' ' is collapsed and stripped, matching iOS so both SDKs print identical strings.
-        return out.toString().replaceAll(" {2,}", " ").replaceAll("^ | $", "");
+        return out.toString().replaceAll(" {2,}", " ").replaceAll("\\A | \\z", "");
     }
 
     private SeelCheckoutPlusLabels() {}
