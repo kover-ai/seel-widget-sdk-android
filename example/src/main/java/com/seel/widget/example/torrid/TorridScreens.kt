@@ -1,0 +1,155 @@
+package com.seel.widget.example.torrid
+
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.seel.widget.compose.SeelCheckoutPlus
+import com.seel.widget.models.QuotesResponse
+import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.layout.ToggleStyle
+import com.seel.widget.ui.layout.WFPWidgetLayoutActions
+import com.seel.widget.ui.layout.WFPWidgetLayoutData
+import com.seel.widget.ui.layout.WFPWidgetLayoutProvider
+
+@Composable
+fun TorridBagScreen(
+    state: TorridBagState,
+    widget: @Composable () -> Unit,
+    onNavigate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val theme = remember { TorridTheme.make() }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Heading("Bag")
+        Summary(state)
+        widget()
+        SeelCheckoutPlus(
+            state = state.checkoutPlusState(),
+            onCheckoutPlus = { state.setOptedIn(true); onNavigate() },
+            onCheckout = { state.setOptedIn(false); onNavigate() },
+            theme = theme,
+        )
+    }
+}
+
+@Composable
+fun TorridCheckoutScreen(
+    state: TorridBagState,
+    widget: @Composable () -> Unit,
+    reviewWidget: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Heading("Checkout")
+        widget()
+        Summary(state)
+        Heading("Review")
+        reviewWidget()
+    }
+}
+
+@Composable
+fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
+    val request = remember { TorridFixtures.request() }
+    AndroidView(
+        factory = { context ->
+            SeelWFPView(context).apply {
+                setLayoutProvider(provider)
+                bindTo(state)
+                setup(request, null)
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        update = { it.setToggleState(state.optedIn) },
+    )
+}
+
+// Previews and tests only: it feeds the provider through its public contract, so it never goes through setup
+// or the opt-in callback, which a real screen must.
+@Composable
+fun LayoutProviderPreview(
+    provider: WFPWidgetLayoutProvider,
+    quote: QuotesResponse = TorridFixtures.quote(),
+    toggleOn: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    AndroidView(
+        factory = { context ->
+            FrameLayout(context).also {
+                provider.buildLayout(it, WFPWidgetLayoutActions({}, WFPWidgetLayoutActions.OnToggleChanged { }, {}))
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        update = {
+            provider.updateLayout(it, WFPWidgetLayoutData(quote, false, ToggleStyle.CHECKBOX_STYLE, toggleOn, null, null, null, true))
+        },
+    )
+}
+
+enum class TorridScenario(val label: String) {
+    SHIP_ONLY("Ship only"), OPTED_IN("Opted in"), MIXED("Mixed cart"), LOADING("Loading"), ERROR("Quote error");
+
+    fun applyTo(state: TorridBagState) {
+        state.setLoading(this == LOADING)
+        state.setMixedCart(this == MIXED)
+        state.setQuote(if (this == ERROR) null else TorridFixtures.quote())
+        state.setOptedIn(this == OPTED_IN)
+    }
+}
+
+// Offline demo of the Checkout+ and summary states: it drives only the holder. The cards render whatever the real
+// quote says, so their states are covered by the card tests and screenshots, which use the fixture.
+@Composable
+fun TorridScenarioPicker(state: TorridBagState, modifier: Modifier = Modifier) {
+    Row(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        TorridScenario.values().forEach { scenario ->
+            BasicText(
+                scenario.label,
+                Modifier.heightIn(min = 48.dp).border(1.dp, Color.Black).clickable { scenario.applyTo(state) }
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                TextStyle(fontSize = 14.sp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: String) = BasicText(text, style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold))
+
+@Composable
+private fun Summary(state: TorridBagState) {
+    Column(Modifier.fillMaxWidth().background(Color.White)) {
+        SummaryRow("Subtotal", state.money(state.subtotal))
+        if (state.showsWorryFreeRow) SummaryRow(state.productName, state.money(state.price!!))
+        SummaryRow("Estimated total", state.money(state.total), bold = true)
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, bold: Boolean = false) {
+    val style = TextStyle(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        BasicText(label, style = style)
+        BasicText(value, style = style)
+    }
+}

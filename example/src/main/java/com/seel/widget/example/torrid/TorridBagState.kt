@@ -1,0 +1,90 @@
+package com.seel.widget.example.torrid
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import com.seel.widget.core.FormatMoney
+import com.seel.widget.models.QuoteStatus
+import com.seel.widget.models.QuotesResponse
+import com.seel.widget.theme.SeelCheckoutPlusState
+import com.seel.widget.ui.SeelWFPView
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+class TorridBagState(val subtotal: Double = TorridFixtures.BAG_SUBTOTAL) {
+
+    // Explicit setters (setOptedIn must refuse in a mixed cart), so the fields are private and read through getters.
+    private val quoteState = mutableStateOf<QuotesResponse?>(null)
+    private val optedInState = mutableStateOf(false)
+    private val mixedCartState = mutableStateOf(false)
+    private val loadingState = mutableStateOf(false)
+
+    val quote: QuotesResponse? get() = quoteState.value
+    val optedIn: Boolean get() = optedInState.value
+    val isMixedCart: Boolean get() = mixedCartState.value
+    val isLoading: Boolean get() = loadingState.value
+
+    fun setQuote(value: QuotesResponse?) { quoteState.value = value }
+
+    fun setLoading(value: Boolean) { loadingState.value = value }
+
+    fun setOptedIn(value: Boolean) { optedInState.value = value && !isMixedCart }
+
+    fun setMixedCart(value: Boolean) {
+        mixedCartState.value = value
+        if (value) optedInState.value = false
+    }
+
+    // A quote that is not accepted prices nothing, so every label drops it whatever optedIn was.
+    val price: Double?
+        get() = quote?.takeIf { !isLoading && it.status == QuoteStatus.ACCEPTED.getValue() }
+            ?.price?.takeIf { it.isFinite() }
+
+    val showsWorryFreeRow: Boolean get() = optedIn && !isMixedCart && price != null
+
+    private val currency: String get() = quote?.currency ?: "USD"
+
+    val productName: String get() = quote?.extraInfo?.widgetTitle ?: TorridTheme.make().checkoutPlusCopy.defaultProductName
+
+    // BigDecimal.valueOf goes through Double.toString, so 1.005 rounds up to 1.01 instead of its binary 1.00499...
+    val total: BigDecimal
+        get() = BigDecimal.valueOf(subtotal)
+            .add(if (showsWorryFreeRow) BigDecimal.valueOf(price!!) else BigDecimal.ZERO)
+            .setScale(2, RoundingMode.HALF_UP)
+
+    fun money(amount: Double): String = money(BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP))
+
+    fun money(amount: BigDecimal): String = FormatMoney.formatMoney(
+        amount.toDouble(), currency, FormatMoney.Options().apply { showCurrency = false },
+    )
+
+    fun checkoutPlusState(): SeelCheckoutPlusState = SeelCheckoutPlusState.Builder()
+        .setSubtotal(subtotal)
+        .setCurrency(currency)
+        .setQuotePrice(price)
+        .setLoading(isLoading)
+        .setProductName(productName)
+        .setOptedIn(optedIn)
+        .setEligible(!isMixedCart)
+        .setIneligibleReason(if (isMixedCart) TorridFixtures.mixedCartReason(productName) else null)
+        .build()
+}
+
+fun SeelWFPView.mirrorInto(state: TorridBagState) =
+    setOptedInCallback { opted, quote ->
+        state.setQuote(quote)
+        state.setOptedIn(opted)
+        // The holder may refuse (mixed cart); the SDK has already flipped its own toggle and nothing recomposes.
+        setToggleState(state.optedIn)
+    }
+
+// The view starts opted in, so align it before setup or the first quote would opt the shopper in.
+fun SeelWFPView.bindTo(state: TorridBagState) {
+    setToggleState(state.optedIn)
+    mirrorInto(state)
+}
+
+// Quote and loading are re-fetched after recreation, so only the shopper's choices are saved.
+val TorridBagStateSaver = Saver<TorridBagState, List<Boolean>>(
+    save = { listOf(it.optedIn, it.isMixedCart) },
+    restore = { saved -> TorridBagState().also { it.setMixedCart(saved[1]); it.setOptedIn(saved[0]) } },
+)

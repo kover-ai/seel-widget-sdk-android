@@ -19,6 +19,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name="com.seel.widget.example.torrid.TorridTemplateActivity" />
+
     </application>
 
 </manifest>
