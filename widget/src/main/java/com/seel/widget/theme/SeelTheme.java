@@ -39,6 +39,7 @@ public final class SeelTheme {
     private final float buttonSubtitleTextSizeSp;
     private final float buttonCornerRadiusDp;
     private final float cardCornerRadiusDp;
+    @NonNull private final SeelCheckoutPlusCopy checkoutPlusCopy;
 
     private SeelTheme(Builder b) {
         accent = b.accent;
@@ -67,6 +68,7 @@ public final class SeelTheme {
         buttonSubtitleTextSizeSp = b.buttonSubtitleTextSizeSp;
         buttonCornerRadiusDp = b.buttonCornerRadiusDp;
         cardCornerRadiusDp = b.cardCornerRadiusDp;
+        checkoutPlusCopy = b.checkoutPlusCopy;
     }
 
     @NonNull
@@ -202,6 +204,11 @@ public final class SeelTheme {
         return cardCornerRadiusDp;
     }
 
+    @NonNull
+    public SeelCheckoutPlusCopy getCheckoutPlusCopy() {
+        return checkoutPlusCopy;
+    }
+
     /** Experimental: mutable builder seeded with Seel's defaults. */
     public static final class Builder {
         @ColorInt private int accent = 0xFF635BFF;
@@ -230,6 +237,7 @@ public final class SeelTheme {
         private float buttonSubtitleTextSizeSp = 12f;
         private float buttonCornerRadiusDp = 4f;
         private float cardCornerRadiusDp = 8f;
+        @NonNull private SeelCheckoutPlusCopy checkoutPlusCopy = new SeelCheckoutPlusCopy.Builder().build();
 
         public Builder() {
         }
@@ -261,6 +269,7 @@ public final class SeelTheme {
             buttonSubtitleTextSizeSp = t.buttonSubtitleTextSizeSp;
             buttonCornerRadiusDp = t.buttonCornerRadiusDp;
             cardCornerRadiusDp = t.cardCornerRadiusDp;
+            checkoutPlusCopy = t.checkoutPlusCopy;
         }
 
         @NonNull
@@ -416,6 +425,12 @@ public final class SeelTheme {
         @NonNull
         public Builder setCardCornerRadiusDp(float value) {
             cardCornerRadiusDp = value;
+            return this;
+        }
+
+        @NonNull
+        public Builder setCheckoutPlusCopy(@NonNull SeelCheckoutPlusCopy value) {
+            checkoutPlusCopy = value;
             return this;
         }
 
