@@ -18,6 +18,11 @@ import com.seel.widget.ui.layout.WFPWidgetLayoutData
 
 object TorridTheme {
 
+    // Figma sample for the checkout card; example-level so the SDK theme keeps no one-off token.
+    const val CHECKOUT_CARD_BACKGROUND = 0xFFF9F9FE.toInt()
+    // Darkest grey that still clears 3:1 non-text contrast on the card background.
+    const val CHECKBOX_BORDER = 0xFF767676.toInt()
+
     fun make(): SeelTheme = SeelTheme.defaultTheme().toBuilder()
         .setAccent(0xFF5B4CDB.toInt())
         .setPrimaryButtonBackground(0xFF222222.toInt())
