@@ -102,6 +102,7 @@ public class SeelThemeTest {
                 .setAccent(Color.RED)
                 .setCardCornerRadiusDp(16f)
                 .setTitleTextSizeSp(20f)
+                .setCheckoutPlusCopy(new SeelCheckoutPlusCopy.Builder().setPrimaryTitle("GO").build())
                 .build();
 
         assertEquals(Color.RED, branded.getAccent());
@@ -112,5 +113,8 @@ public class SeelThemeTest {
         assertEquals(12f, base.getTitleTextSizeSp(), 0f);
         assertEquals(0xFF635BFF, SeelTheme.defaultTheme().getAccent());
         assertEquals(0xFF4B44C9, branded.getLink());
+        assertEquals("GO", branded.getCheckoutPlusCopy().getPrimaryTitle());
+        assertEquals("Checkout + {price} {name}", base.getCheckoutPlusCopy().getPrimaryTitle());
+        assertEquals("GO", branded.toBuilder().build().getCheckoutPlusCopy().getPrimaryTitle());
     }
 }
