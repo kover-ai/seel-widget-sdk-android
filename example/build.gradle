@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'kotlin-android'
+    id 'app.cash.paparazzi' version '1.3.5'
 }
 
 android {
@@ -86,4 +87,14 @@ dependencies {
     debugImplementation 'androidx.compose.ui:ui-test-manifest:1.5.4'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+}
+
+// Paparazzi runs inside testDebugUnitTest and breaks when Robolectric tests share its JVM (layoutlib's Typeface
+// fails to initialise), so each run only sees its own half. `test`, `check` and `build` skip the goldens: run
+// `verifyPaparazziDebug` and `testDebugUnitTest` as separate commands.
+def snapshotRun = gradle.startParameter.taskNames.any { it.contains('Paparazzi') }
+tasks.withType(Test).configureEach {
+    filter {
+        if (snapshotRun) includeTestsMatching '*SnapshotTest' else excludeTestsMatching '*SnapshotTest'
+    }
 }
