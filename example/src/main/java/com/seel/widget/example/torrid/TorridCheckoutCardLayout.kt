@@ -1,7 +1,10 @@
 package com.seel.widget.example.torrid
 
-import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
+import android.util.TypedValue
 import android.text.SpannableStringBuilder
 import android.view.Gravity
 import android.view.ViewGroup
@@ -11,6 +14,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.seel.widget.example.torrid.TorridCardParts.dp
 import com.seel.widget.example.torrid.TorridCardParts.visibleIf
+import com.seel.widget.example.R
 import com.seel.widget.theme.SeelTheme
 import com.seel.widget.ui.layout.WFPWidgetDefaults
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions
@@ -37,7 +41,7 @@ class TorridCheckoutCardLayout(
         val ctx = container.context
         this.actions = actions
         container.background = GradientDrawable().apply {
-            setColor(theme.cardHeaderBackground)
+            setColor(TorridTheme.CHECKOUT_CARD_BACKGROUND)
             setStroke(dp(ctx, 1), theme.cardBorder)
             cornerRadius = dp(ctx, theme.cardCornerRadiusDp.toInt()).toFloat()
         }
@@ -66,7 +70,9 @@ class TorridCheckoutCardLayout(
         checkbox = CheckBox(ctx).apply {
             minimumWidth = dp(ctx, 48)
             minimumHeight = dp(ctx, 48)
-            buttonTintList = ColorStateList.valueOf(theme.textPrimary)
+            buttonDrawable = checkboxDrawable()
+            // Padding, not a bigger drawable, keeps the 48dp touch target around the 20dp box.
+            setPadding(dp(ctx, 14), 0, dp(ctx, 14), 0)
             // CheckBox flips itself on click; the SDK's answer, not the tap, decides the final state.
             setOnClickListener {
                 isChecked = isOn
@@ -97,5 +103,31 @@ class TorridCheckoutCardLayout(
             if (coverage.isNotEmpty()) append(coverage).append(' ')
             append(TorridCardParts.underlined(TorridCardParts.LEARN_MORE, theme.link))
         }
+    }
+
+    private fun CheckBox.checkboxDrawable(): StateListDrawable {
+        val size = dp(context, BOX_DP)
+        val radius = dp(context, 4).toFloat()
+        val strokePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1.5f, resources.displayMetrics).toInt()
+        val on = GradientDrawable().apply {
+            setColor(theme.accent)
+            cornerRadius = radius
+            setSize(size, size)
+        }
+        val tick = requireNotNull(context.getDrawable(R.drawable.ic_torrid_checkmark)).mutate()
+        val unchecked = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            setStroke(strokePx, TorridTheme.CHECKBOX_BORDER)
+            cornerRadius = radius
+            setSize(size, size)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), LayerDrawable(arrayOf(on, tick)))
+            addState(intArrayOf(), unchecked)
+        }
+    }
+
+    private companion object {
+        const val BOX_DP = 20
     }
 }

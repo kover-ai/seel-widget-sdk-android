@@ -1,6 +1,8 @@
 package com.seel.widget.example.torrid
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.CheckBox
 import android.widget.FrameLayout
@@ -11,6 +13,7 @@ import com.seel.widget.ui.layout.WFPWidgetLayoutActions
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -157,5 +160,34 @@ class TorridCheckoutCardLayoutTest {
         install(TorridCheckoutCardLayout.Mode.CHECKBOX)
         host.load(unknownStatus(TorridFixtures.QUOTE_JSON))
         assertEquals(View.GONE, view.visibility)
+    }
+
+    private fun boxFill(box: CheckBox): Int {
+        val shown = box.buttonDrawable!!.current
+        val shape = (if (shown is LayerDrawable) shown.getDrawable(0) else shown) as GradientDrawable
+        return shape.color!!.defaultColor
+    }
+
+    @Test
+    fun checkboxIsAccentFilledOnlyWhenChecked() {
+        install(TorridCheckoutCardLayout.Mode.CHECKBOX)
+        host.load(TorridFixtures.QUOTE_JSON)
+        val accent = TorridTheme.make().accent
+
+        view.setToggleState(true)
+        assertEquals(accent, boxFill(checkbox()))
+        view.setToggleState(false)
+        assertNotEquals(accent, boxFill(checkbox()))
+        assertEquals(android.graphics.Color.WHITE, boxFill(checkbox()))
+    }
+
+    @Test
+    fun cardBackgroundIsTheFigmaTintInBothModes() {
+        for (mode in TorridCheckoutCardLayout.Mode.values()) {
+            install(mode)
+            host.load(TorridFixtures.QUOTE_JSON)
+            val fill = (view.background as GradientDrawable).color!!.defaultColor
+            assertEquals(mode.name, TorridTheme.CHECKOUT_CARD_BACKGROUND, fill)
+        }
     }
 }

@@ -54,6 +54,14 @@ class TorridThemeTest {
         assertContrast("title on header band", theme.textPrimary, theme.cardHeaderBackground)
         assertContrast("caption on header band", theme.textSecondary, theme.cardHeaderBackground)
         assertContrast("link on header band", theme.link, theme.cardHeaderBackground)
+        assertContrast("caption on checkout card", theme.textSecondary, TorridTheme.CHECKOUT_CARD_BACKGROUND)
+        assertContrast("title on checkout card", theme.textPrimary, TorridTheme.CHECKOUT_CARD_BACKGROUND)
+    }
+
+    @Test
+    fun checkboxBorderMeetsNonTextContrastOnTheCheckoutCard() {
+        val ratio = ColorUtils.calculateContrast(TorridTheme.CHECKBOX_BORDER, TorridTheme.CHECKOUT_CARD_BACKGROUND)
+        assertTrue("checkbox border contrast $ratio is below 3:1", ratio >= 3.0)
     }
 
     @Test

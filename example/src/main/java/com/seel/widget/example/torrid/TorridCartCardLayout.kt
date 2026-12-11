@@ -1,10 +1,12 @@
 package com.seel.widget.example.torrid
 
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -48,7 +50,7 @@ class TorridCartCardLayout(private val theme: SeelTheme = TorridTheme.make()) : 
             .apply { gravity = Gravity.CENTER }
         val titleRow = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(icon(R.drawable.ic_torrid_shipping), LinearLayout.LayoutParams(dp(ctx, 20), dp(ctx, 20)))
+            addView(badge(), LinearLayout.LayoutParams(dp(ctx, 20), dp(ctx, 20)))
             addView(title, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(ctx, 6) })
             addView(spinner, LinearLayout.LayoutParams(dp(ctx, 16), dp(ctx, 16)).apply { marginStart = dp(ctx, 6) })
         }
@@ -135,12 +137,28 @@ class TorridCartCardLayout(private val theme: SeelTheme = TorridTheme.make()) : 
         }
     }
 
+    private fun badge(): View {
+        val ctx = title.context
+        return FrameLayout(ctx).apply {
+            tag = BADGE_TAG
+            background = GradientDrawable().apply {
+                setColor(theme.accent)
+                cornerRadius = dp(ctx, 4).toFloat()
+            }
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_torrid_returns)
+                ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(Color.WHITE))
+            }, FrameLayout.LayoutParams(dp(ctx, 14), dp(ctx, 14), Gravity.CENTER))
+        }
+    }
+
     private fun icon(res: Int) = ImageView(title.context).apply {
         setImageResource(res)
         ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(theme.accent))
     }
 
-    private companion object {
-        val ROW_ICONS = intArrayOf(R.drawable.ic_torrid_returns, R.drawable.ic_torrid_extra_days, R.drawable.ic_torrid_shipping)
+    internal companion object {
+        const val BADGE_TAG = "torrid.cart.badge"
+        private val ROW_ICONS = intArrayOf(R.drawable.ic_torrid_returns, R.drawable.ic_torrid_extra_days, R.drawable.ic_torrid_shipping)
     }
 }
