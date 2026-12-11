@@ -10,7 +10,6 @@ import androidx.annotation.NonNull;
  */
 public final class SeelTheme {
 
-    // Shared so every default theme (and toBuilder copy) carries the identical medium Typeface instance.
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     @ColorInt private final int accent;
