@@ -84,10 +84,7 @@ public class SeelWFPInfoActivity extends Activity {
         staticTermsClickListener = termsListener;
     }
 
-    /**
-     * Experimental: layout used by the next info screen instead of the factory's; null uses the factory.
-     */
-    public static void setStaticInfoLayoutProvider(WFPInfoLayoutProvider provider) {
+    static void setStaticInfoLayoutProvider(WFPInfoLayoutProvider provider) {
         staticInfoLayoutProvider = provider;
     }
 

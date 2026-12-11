@@ -195,9 +195,8 @@ public class SeelWFPView extends LinearLayout {
     }
 
     /**
-     * Replaces the built-in widget layout with the host's own (experimental).
-     * The same instance is ignored so a Compose host can pass it on every recomposition;
-     * null restores the built-in layout for the current quote type.
+     * Experimental: replaces the built-in widget layout. The same instance is ignored so a
+     * Compose host can pass it on every recomposition.
      */
     public void setLayoutProvider(@Nullable WFPWidgetLayoutProvider provider) {
         if (provider == customLayoutProvider) return;
