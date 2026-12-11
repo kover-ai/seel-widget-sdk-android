@@ -129,9 +129,13 @@ public class SeelCheckoutPlusView extends LinearLayout {
         }
         primary.setContentDescription(description);
 
-        secondary.setBackground(shape(theme.getSecondaryButtonBackground(), radius,
-                dp(1), theme.getSecondaryButtonBorder()));
-        style(secondaryTitle, r.secondaryTitle, theme.getSecondaryButtonText(),
+        // With no live Checkout+ beside it (hidden, or disabled and not loading) Checkout becomes the lead action.
+        boolean secondaryLeads = !r.primaryVisible || (!r.primaryEnabled && !r.primaryLoading);
+        int secondaryBg = secondaryLeads ? theme.getPrimaryButtonBackground() : theme.getSecondaryButtonBackground();
+        int secondaryBorder = secondaryLeads ? theme.getPrimaryButtonBackground() : theme.getSecondaryButtonBorder();
+        int secondaryFg = secondaryLeads ? theme.getPrimaryButtonText() : theme.getSecondaryButtonText();
+        secondary.setBackground(shape(secondaryBg, radius, dp(1), secondaryBorder));
+        style(secondaryTitle, r.secondaryTitle, secondaryFg,
                 theme.getButtonTitleTypeface(), theme.getButtonTitleTextSizeSp());
         secondary.setContentDescription(r.secondaryTitle);
     }

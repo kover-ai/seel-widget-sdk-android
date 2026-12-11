@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -192,5 +193,64 @@ public class SeelCheckoutPlusViewTest {
         assertEquals("Loading", primary().getStateDescription().toString());
         view.setState(quoted().build());
         assertEquals(null, primary().getStateDescription());
+    }
+
+    private static final int PRIMARY_BG = 0xFF111111;
+    private static final int PRIMARY_TEXT = 0xFF0000AA;
+    private static final int SECONDARY_BG = 0xFFEEEEEE;
+    private static final int SECONDARY_TEXT = 0xFF00AA00;
+
+    private void useDistinctButtonColours() {
+        view.setTheme(SeelTheme.defaultTheme().toBuilder()
+                .setPrimaryButtonBackground(PRIMARY_BG).setPrimaryButtonText(PRIMARY_TEXT)
+                .setSecondaryButtonBackground(SECONDARY_BG).setSecondaryButtonText(SECONDARY_TEXT)
+                .build());
+    }
+
+    private int secondaryFill() {
+        return ((GradientDrawable) secondary().getBackground()).getColor().getDefaultColor();
+    }
+
+    private int secondaryTextColor() {
+        return ((TextView) ((ViewGroup) secondary()).getChildAt(0)).getCurrentTextColor();
+    }
+
+    @Test
+    public void checkoutLeadsWithPrimaryColoursWhenCheckoutPlusIsHidden() {
+        useDistinctButtonColours();
+        view.setState(new SeelCheckoutPlusState.Builder().build());
+        assertEquals(PRIMARY_BG, secondaryFill());
+        assertEquals(PRIMARY_TEXT, secondaryTextColor());
+    }
+
+    @Test
+    public void checkoutLeadsWithPrimaryColoursWhenCheckoutPlusIsDisabledAndNotLoading() {
+        useDistinctButtonColours();
+        view.setState(quoted().setEligible(false).build());
+        assertEquals(PRIMARY_BG, secondaryFill());
+        assertEquals(PRIMARY_TEXT, secondaryTextColor());
+    }
+
+    @Test
+    public void checkoutKeepsSecondaryColoursWhileLoadingAndWhenCheckoutPlusIsEnabled() {
+        useDistinctButtonColours();
+        view.setState(quoted().setLoading(true).build());
+        assertEquals(SECONDARY_BG, secondaryFill());
+        assertEquals(SECONDARY_TEXT, secondaryTextColor());
+        view.setState(quoted().build());
+        assertEquals(SECONDARY_BG, secondaryFill());
+        assertEquals(SECONDARY_TEXT, secondaryTextColor());
+    }
+
+    @Test
+    public void checkoutColoursResetBothWaysOnRerender() {
+        useDistinctButtonColours();
+        view.setState(quoted().setEligible(false).build());
+        assertEquals(PRIMARY_BG, secondaryFill());
+        view.setState(quoted().build());
+        assertEquals(SECONDARY_BG, secondaryFill());
+        assertEquals(SECONDARY_TEXT, secondaryTextColor());
+        view.setState(new SeelCheckoutPlusState.Builder().build());
+        assertEquals(PRIMARY_BG, secondaryFill());
     }
 }
