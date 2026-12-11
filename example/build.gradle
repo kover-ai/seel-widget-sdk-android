@@ -90,7 +90,8 @@ dependencies {
 }
 
 // Paparazzi runs inside testDebugUnitTest and breaks when Robolectric tests share its JVM (layoutlib's Typeface
-// fails to initialise), so each run only sees its own half.
+// fails to initialise), so each run only sees its own half. `test`, `check` and `build` skip the goldens: run
+// `verifyPaparazziDebug` and `testDebugUnitTest` as separate commands.
 def snapshotRun = gradle.startParameter.taskNames.any { it.contains('Paparazzi') }
 tasks.withType(Test).configureEach {
     filter {
