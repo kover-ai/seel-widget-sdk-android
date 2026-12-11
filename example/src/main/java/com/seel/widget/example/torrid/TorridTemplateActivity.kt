@@ -16,18 +16,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.seel.widget.SeelWidgetSDK
 
-// The SDK is configured by MainActivity, the only way in.
 class TorridTemplateActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // MainActivity configures the SDK; after process restore this activity can come back without it.
+        if (!SeelWidgetSDK.getInstance().isConfigured) {
+            finish()
+            return
+        }
         setContent { TorridTemplateApp() }
     }
 }
 
 @Composable
 private fun TorridTemplateApp() {
-    val state = remember { TorridBagState() }
+    val state = rememberSaveable(saver = TorridBagStateSaver) { TorridBagState() }
     val cart = remember { TorridCartCardLayout() }
     val checkbox = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }
     val review = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY) }

@@ -28,31 +28,41 @@ class TorridOptInMirrorTest {
     fun setUp() {
         host = QuoteHost(context)
         host.view.setLayoutProvider(TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX))
-        host.view.mirrorInto(state)
+        host.view.bindTo(state)
     }
 
     @After
     fun tearDown() = host.close()
 
     @Test
-    fun theLoadedQuoteAndTheShoppersTapsLandInTheHolder() {
+    fun anOptedOutHolderStaysOptedOutAfterTheFirstQuoteAndTapsLandInTheHolder() {
         host.load(TorridFixtures.QUOTE_JSON)
         assertNotNull(state.quote)
         assertEquals(1.98, state.price!!, 0.0)
-        // SeelWFPView starts opted in, and reports that once the quote has loaded.
-        assertTrue(state.optedIn)
-        assertEquals("213.85", state.total.toPlainString())
+        assertFalse(state.optedIn)
+        assertEquals("211.87", state.total.toPlainString())
 
         val checkbox = host.view.all<CheckBox>().single()
         checkbox.performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertFalse(state.optedIn)
-        assertEquals("211.87", state.total.toPlainString())
+        assertTrue(state.optedIn)
+        assertTrue(state.showsWorryFreeRow)
+        assertEquals("213.85", state.total.toPlainString())
 
         checkbox.performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(state.optedIn)
-        assertTrue(state.showsWorryFreeRow)
+        assertFalse(state.optedIn)
+    }
+
+    @Test
+    fun aRefusedOptInInAMixedCartLeavesTheCheckboxUnchecked() {
+        state.setMixedCart(true)
+        host.load(TorridFixtures.QUOTE_JSON)
+        val checkbox = host.view.all<CheckBox>().single()
+        checkbox.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(state.optedIn)
+        assertFalse(checkbox.isChecked)
     }
 
     @Test

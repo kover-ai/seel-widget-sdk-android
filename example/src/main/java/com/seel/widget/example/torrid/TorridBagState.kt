@@ -1,6 +1,7 @@
 package com.seel.widget.example.torrid
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import com.seel.widget.core.FormatMoney
 import com.seel.widget.models.QuoteStatus
 import com.seel.widget.models.QuotesResponse
@@ -72,4 +73,18 @@ fun SeelWFPView.mirrorInto(state: TorridBagState) =
     setOptedInCallback { opted, quote ->
         state.setQuote(quote)
         state.setOptedIn(opted)
+        // The holder may refuse (mixed cart); the SDK has already flipped its own toggle and nothing recomposes.
+        setToggleState(state.optedIn)
     }
+
+// The view starts opted in, so align it before setup or the first quote would opt the shopper in.
+fun SeelWFPView.bindTo(state: TorridBagState) {
+    setToggleState(state.optedIn)
+    mirrorInto(state)
+}
+
+// Quote and loading are re-fetched after recreation, so only the shopper's choices are saved.
+val TorridBagStateSaver = Saver<TorridBagState, List<Boolean>>(
+    save = { listOf(it.optedIn, it.isMixedCart) },
+    restore = { saved -> TorridBagState().also { it.setMixedCart(saved[1]); it.setOptedIn(saved[0]) } },
+)

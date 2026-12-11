@@ -4,6 +4,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.seel.widget.ui.SeelCheckoutPlusView
@@ -84,5 +86,17 @@ class TorridScreensTest {
         rule.setContent { LayoutProviderPreview(TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY)) }
         rule.waitForIdle()
         assertTrue(rule.activity.window.decorView.texts().contains("Worry-Free Purchase® for \$1.98"))
+    }
+
+    @Test
+    fun theOptInSurvivesRecreation() {
+        val restoration = StateRestorationTester(rule)
+        var state: TorridBagState? = null
+        restoration.setContent {
+            state = rememberSaveable(saver = TorridBagStateSaver) { TorridBagState() }
+        }
+        rule.runOnIdle { state!!.setOptedIn(true) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { assertTrue(state!!.optedIn) }
     }
 }

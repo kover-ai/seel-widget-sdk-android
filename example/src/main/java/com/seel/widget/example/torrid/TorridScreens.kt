@@ -75,7 +75,7 @@ fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifie
         factory = { context ->
             SeelWFPView(context).apply {
                 setLayoutProvider(provider)
-                mirrorInto(state)
+                bindTo(state)
                 setup(request, null)
             }
         },
