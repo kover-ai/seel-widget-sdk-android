@@ -18,6 +18,9 @@ import com.seel.widget.models.QuotesResponse
 import com.seel.widget.network.NetworkError
 import com.seel.widget.network.SeelApiClient
 import com.seel.widget.ui.SeelSwitch
+import com.seel.widget.ui.layout.WFPWidgetLayoutActions
+import com.seel.widget.ui.layout.WFPWidgetLayoutData
+import com.seel.widget.ui.layout.WFPWidgetLayoutProvider
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -25,6 +28,8 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -414,6 +419,70 @@ class SeelWFPWidgetTest {
         setCartID(cartId)
         setMerchantID("m_1")
         setType("seel-wfp")
+    }
+
+    @Test
+    fun layoutProviderIsAppliedAndNotRebuiltAcrossRecompositions() {
+        val spy = SpyProvider()
+        var recompositions by mutableStateOf(0)
+        var loaded = false
+        rule.setContent {
+            recompositions.let { }
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = true,
+                onOptedInChange = {},
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+                layoutProvider = spy,
+            )
+        }
+        awaitUntil { loaded }
+        assertEquals(1, spy.builds)
+        assertTrue(spy.updates > 0)
+        assertNull("the built-in toggle must be replaced", findView(rule.activity.window.decorView))
+
+        recompositions++
+        rule.waitForIdle()
+        drainMain()
+
+        assertEquals(1, spy.builds)
+    }
+
+    @Test
+    fun omittedLayoutProviderDoesNotRebuildOnRecomposition() {
+        var recompositions by mutableStateOf(0)
+        var loaded = false
+        rule.setContent {
+            recompositions.let { }
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = true,
+                onOptedInChange = {},
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        val before = toggle()
+
+        recompositions++
+        rule.waitForIdle()
+        drainMain()
+
+        assertSame(before, toggle())
+    }
+
+    private class SpyProvider : WFPWidgetLayoutProvider {
+        var builds = 0
+        var updates = 0
+
+        override fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions) {
+            builds++
+            container.addView(View(container.context))
+        }
+
+        override fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData) {
+            updates++
+        }
     }
 
     private fun toggle(): SeelSwitch =

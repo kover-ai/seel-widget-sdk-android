@@ -12,6 +12,8 @@ import com.seel.widget.models.QuotesResponse
 import com.seel.widget.network.NetworkError
 import com.seel.widget.network.SeelApiClient
 import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.layout.WFPInfoLayoutProvider
+import com.seel.widget.ui.layout.WFPWidgetLayoutProvider
 
 /**
  * Worry-Free Purchase widget for Compose screens, backed by [SeelWFPView].
@@ -46,6 +48,9 @@ import com.seel.widget.ui.SeelWFPView
  * a counter. Only the result of the quote currently shown reaches [onQuoteResult]; a superseded
  * request that resolves late is dropped.
  *
+ * [layoutProvider] and [infoLayoutProvider] (experimental) replace the built-in widget and info
+ * layouts. `remember` the instance: a new one on each recomposition rebuilds the widget every time.
+ *
  * @param update runs on every recomposition, for [SeelWFPView] styling such as colors or corner radius.
  */
 @Composable
@@ -58,6 +63,8 @@ fun SeelWFPWidget(
     onQuoteResult: SeelApiClient.SeelApiCallback<QuotesResponse>? = null,
     refreshKey: Any? = null,
     update: (SeelWFPView) -> Unit = {},
+    layoutProvider: WFPWidgetLayoutProvider? = null,
+    infoLayoutProvider: WFPInfoLayoutProvider? = null,
 ) {
     val currentOnOptedInChange by rememberUpdatedState(onOptedInChange)
     val currentOnCoverageChange by rememberUpdatedState(onCoverageChange)
@@ -94,6 +101,8 @@ fun SeelWFPWidget(
                     currentOnCoverageChange(optedIn, applied)
                 }
             }
+            view.setLayoutProvider(layoutProvider)
+            view.setInfoLayoutProvider(infoLayoutProvider)
             update(view)
             if (quoteKey != host.requestedQuoteKey) {
                 val token = ++host.requestToken

@@ -35,6 +35,7 @@ public class SeelWFPInfoActivity extends Activity {
     private static NoNeedClickListener staticNoNeedClickListener;
     private static PrivacyPolicyClickListener staticPrivacyPolicyClickListener;
     private static TermsClickListener staticTermsClickListener;
+    private static WFPInfoLayoutProvider staticInfoLayoutProvider;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,7 +49,9 @@ public class SeelWFPInfoActivity extends Activity {
         }
         String brandType = getIntent().getStringExtra("brand_type");
 
-        WFPInfoLayoutProvider layoutProvider = WFPInfoLayoutFactory.provider(brandType);
+        WFPInfoLayoutProvider layoutProvider = staticInfoLayoutProvider != null
+                ? staticInfoLayoutProvider
+                : WFPInfoLayoutFactory.provider(brandType);
         WFPInfoLayoutActions actions = new WFPInfoLayoutActions(
                 this::finish,
                 () -> {
@@ -81,16 +84,23 @@ public class SeelWFPInfoActivity extends Activity {
         staticTermsClickListener = termsListener;
     }
 
+    static void setStaticInfoLayoutProvider(WFPInfoLayoutProvider provider) {
+        staticInfoLayoutProvider = provider;
+    }
+
     private static void clearStaticCallbacks() {
         staticOptedInClickListener = null;
         staticNoNeedClickListener = null;
         staticPrivacyPolicyClickListener = null;
         staticTermsClickListener = null;
+        staticInfoLayoutProvider = null;
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        clearStaticCallbacks();
+        // A rotation destroys the activity while the shopper is still on it; clearing then drops
+        // the opt-in tapped afterwards.
+        if (isFinishing()) clearStaticCallbacks();
     }
 }
