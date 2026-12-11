@@ -317,6 +317,29 @@ Each brand can customize three UI surfaces independently:
 - **Info Modal** (`WFPInfoLayoutProvider`) — the detail/opt-in modal
 - **PDP Banner** (`PDPBannerLayoutProvider`) — the product page banner
 
+## Custom layouts (experimental)
+
+Replace the built-in widget or info screen with your own layout. Both APIs are experimental and may change.
+
+```kotlin
+val provider = object : WFPWidgetLayoutProvider {
+    override fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions) {
+        // add your views; call actions.onInfoTapped / onToggleChanged from them
+    }
+
+    override fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData) {
+        // render data.quoteResponse, data.loading, data.toggleIsOn
+    }
+}
+
+seelWFPView.setLayoutProvider(provider)          // pass null to restore the built-in layout
+seelWFPView.setInfoLayoutProvider(infoProvider)  // used the next time the info screen opens
+```
+
+- A custom widget layout stays in place when a quote of a different type arrives.
+- Setting the same provider instance again does nothing, so it is safe to call on every update.
+- In Compose, `remember` the provider and pass it as `layoutProvider` / `infoLayoutProvider` to `SeelWFPWidget`.
+
 ## Dependencies
 
 Minimum versions. They are plain Gradle requirements, so an app on newer versions of any of these resolves its own.
