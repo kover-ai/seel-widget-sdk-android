@@ -9,7 +9,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Paparazzi swaps the unit-test android.jar for layoutlib, whose Typeface only initialises under Robolectric.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class TorridBagStateTest {
 
     private val copy = TorridTheme.make().checkoutPlusCopy
