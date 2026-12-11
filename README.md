@@ -384,6 +384,27 @@ SeelCheckoutPlusCopy copy = new SeelCheckoutPlusCopy.Builder()
         .build();
 ```
 
+## Checkout+ view (experimental)
+
+`SeelCheckoutPlusView` (and the Compose `SeelCheckoutPlus`) draws a Checkout+ button above a plain Checkout button from a `SeelCheckoutPlusState`. The host owns the state, including `optedIn`; the view only reflects it and reports taps. A disabled Checkout+ ignores taps. The API is experimental and may change.
+
+```kotlin
+SeelCheckoutPlus(
+    state = SeelCheckoutPlusState.Builder().setSubtotal(100.0).setQuotePrice(2.5).build(),
+    onCheckoutPlus = { startCheckoutWithSeel() },
+    onCheckout = { startCheckout() },
+    theme = branded,
+)
+```
+
+```java
+SeelCheckoutPlusView view = new SeelCheckoutPlusView(context);
+view.setTheme(branded);
+view.setState(state);
+view.setOnCheckoutPlusClickListener(() -> startCheckoutWithSeel());
+view.setOnCheckoutClickListener(() -> startCheckout());
+```
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.
