@@ -71,7 +71,7 @@ class TorridCheckoutCardLayout(
             minimumWidth = dp(ctx, 48)
             minimumHeight = dp(ctx, 48)
             buttonDrawable = checkboxDrawable()
-            // The 20dp box is centred in the 48dp touch target.
+            // Padding, not a bigger drawable, keeps the 48dp touch target around the 20dp box.
             setPadding(dp(ctx, 14), 0, dp(ctx, 14), 0)
             // CheckBox flips itself on click; the SDK's answer, not the tap, decides the final state.
             setOnClickListener {
