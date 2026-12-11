@@ -375,6 +375,15 @@ SeelTheme branded = SeelTheme.defaultTheme().toBuilder()
 
 Default text and background pairs meet WCAG 4.5:1; keep that when overriding colours.
 
+Checkout+ button text comes from `SeelCheckoutPlusCopy` templates on the theme (`setCheckoutPlusCopy`), with placeholders `{price}`, `{subtotal}`, `{total}` and `{name}` filled from a `SeelCheckoutPlusState` (experimental).
+
+```java
+SeelCheckoutPlusCopy copy = new SeelCheckoutPlusCopy.Builder()
+        .setPrimaryTitle("CHECKOUT+ | {total}")
+        .setPrimarySubtitle("{subtotal} + {price} {name}")
+        .build();
+```
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.
