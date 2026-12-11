@@ -154,4 +154,29 @@ class TorridCartCardLayoutTest {
         host.load(unknownStatus(TorridFixtures.QUOTE_JSON))
         assertEquals(View.GONE, view.visibility)
     }
+
+    @Test
+    fun headerIconIsAnAccentBadgeWithAWhiteGlyph() {
+        host.load(TorridFixtures.QUOTE_JSON)
+        val badge = view.allViews().first { it.tag == TorridCartCardLayout.BADGE_TAG } as android.view.ViewGroup
+        assertEquals(TorridTheme.make().accent, (badge.background as android.graphics.drawable.GradientDrawable).color!!.defaultColor)
+        val glyph = badge.all<ImageView>().single()
+        assertNotNull(glyph.drawable)
+        assertEquals(android.graphics.Color.WHITE, glyph.imageTintList!!.defaultColor)
+        assertEquals(view.dpToPx(20).toInt(), badge.layoutParams.width)
+    }
+
+    @Test
+    fun rowIconsFollowBoxCartTruckOrder() {
+        host.load(TorridFixtures.QUOTE_JSON)
+        val titles = listOf("Free returns", "30 extra days to return", "Shipping mishaps (lost, stolen, and damaged packages)")
+        val ids = titles.map { title ->
+            val row = view.textView(title).parent.parent as android.view.ViewGroup
+            shadowOf(row.all<ImageView>().single().drawable).createdFromResId
+        }
+        assertEquals(
+            listOf(com.seel.widget.example.R.drawable.ic_torrid_returns,
+                com.seel.widget.example.R.drawable.ic_torrid_extra_days,
+                com.seel.widget.example.R.drawable.ic_torrid_shipping), ids)
+    }
 }
