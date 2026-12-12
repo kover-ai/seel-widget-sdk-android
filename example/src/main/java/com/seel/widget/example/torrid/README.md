@@ -11,15 +11,15 @@ Meant to copy into your app:
 | `TorridTheme.kt` | `TorridTheme.make()`: the Torrid `SeelTheme` and Checkout+ button copy. Also `TorridCardParts`, small view helpers both cards share. |
 | `TorridCartCardLayout.kt` | Bag card: header band, one row per benefit, "Learn more", "Powered by Seel". A `WFPWidgetLayoutProvider`. |
 | `TorridCheckoutCardLayout.kt` | Checkout card, `Mode.CHECKBOX` or `Mode.READ_ONLY`. A `WFPWidgetLayoutProvider`. |
-| `TorridBagState.kt` | `TorridBagState` holder (the one source of truth for opted-in), `SeelWFPView.bindTo` / `mirrorInto`, and `TorridBagStateSaver`. |
+| `TorridBagState.kt` | `TorridBagState` holder (the one source of truth for opted-in), `SeelWFPView.bindTo` / `mirrorInto`, and `toBundle` / `torridBagStateFrom` for saved state. |
 | `res/drawable/ic_torrid_*.xml` | `ic_torrid_returns`, `ic_torrid_extra_days`, `ic_torrid_shipping` (benefit icons) and `ic_torrid_checkmark` (checkbox tick). Vectors, tinted in code. |
 
 Reference only (shows how the pieces connect; replace with your real screens):
 
 | File | What it is |
 |---|---|
-| `TorridScreens.kt` | Compose bag and checkout screens, `TorridCard` (hosts `SeelWFPView`), a scenario picker for offline demos. |
-| `TorridTemplateActivity.kt` | Activity wiring the screens together. |
+| `TorridScreens.kt` | Compose bag and checkout screens, `TorridCard` (hosts `SeelWFPView`), `TorridReviewCard` (read-only, drawn from the holder), a scenario picker for offline demos. |
+| `TorridTemplateActivity.kt` | Activity wiring the screens together, and `TorridTemplateViewModel`, which owns the holder. |
 | `TorridFixtures.kt` | A canned quote and request. Drop or replace it: it carries placeholder copy, not real policy copy. |
 
 ## 2. Requirements
@@ -101,7 +101,7 @@ What you receive:
 - `actions.onDisabledTapped` (`Runnable`): for disabled states, unused by the Torrid cards.
 - `data.quoteResponse` (`QuotesResponse?`), `data.isLoading`, `data.isToggleOn`, `data.isShowDisclaimer`, `data.toggleStyle`.
 
-To change a card, edit `updateLayout` (what shows) or `buildLayout` (the view tree). Keep `updateLayout` idempotent: the SDK calls it on every change, and it is the only place that should read `data`.
+To change a card, edit `updateLayout` (what shows) or `buildLayout` (the view tree). Before `buildLayout` the SDK resets the card view itself to plain (visible, no padding, no background, alpha 1, no click listener), so style the container in your provider rather than relying on what the built-in layout left. Keep `updateLayout` idempotent: the SDK calls it on every change, and it is the only place that should read `data`.
 
 Inject it on the view, before `setup`:
 
@@ -115,7 +115,7 @@ SeelWFPView(context).apply {
 
 In Compose, `remember` the provider so recomposition does not create a new one. `setInfoLayoutProvider(...)` does the same for the info screen opened by "Learn more"; the template leaves it unset, so that screen is the SDK's default and unthemed.
 
-Accessibility the cards already meet, keep it when you edit: every tap target at least 48dp (checkbox, "Learn more"), the checkbox is a real `CheckBox` with a content description and checked state, "Powered by Seel" at least 10sp, and the body text carries an accessibility action named "Learn more" because TalkBack reads that text as one node.
+Accessibility the cards already meet, keep it when you edit: every tap target at least 48dp (checkbox, "Learn more"; the checkout card body that holds "Learn more" has a 48dp minimum height so short coverage copy cannot shrink it), the checkbox is a real `CheckBox` with a content description and checked state, "Powered by Seel" at least 10sp, and the body text carries an accessibility action named "Learn more" because TalkBack reads that text as one node.
 
 ## 6. Checkout+ and Checkout buttons
 
@@ -136,10 +136,13 @@ SeelCheckoutPlus(
 
 One source of truth for opted-in. `TorridBagState` owns it:
 
-- The SDK card reports the shopper's tap through `setOptedInCallback`. `mirrorInto` copies it into the holder, then pushes the holder's answer back with `setToggleState` in case the holder refused (for example a mixed cart).
+- The SDK card reports the shopper's tap through `setOptedInCallback`. `mirrorInto` always copies the quote into the holder, but copies opted-in only when the callback carries an accepted quote: the SDK also reports a forced `false` on a quote error, a rejected quote or a tap while loading, and that is not the shopper's choice. The holder's price is null without an accepted quote, so coverage drops from every label anyway and comes back with the next accepted quote.
+- `mirrorInto` then pushes the holder's answer back with `setToggleState` in case the holder refused (for example a mixed cart), and once more on the next main-thread turn, because the info screen's "Opt in" sets the SDK toggle after the callback returns.
 - The holder pushes to the card with `setToggleState(state.optedIn)` (done in the `update` block of `TorridCard`).
 - The SDK view starts opted in, so `bindTo` calls `setToggleState(state.optedIn)` before `setup`. Without that, the first quote would opt the shopper in.
-- `TorridBagStateSaver` keeps the shopper's choices across rotation. The quote is not saved; it is fetched again.
+- `TorridCard` clears the callback in `onRelease`, so a quote still in flight on a card that left the screen cannot write into the holder.
+- Only the checkbox card hosts a `SeelWFPView` on the checkout screen. The read-only review card (`TorridReviewCard`) draws the holder's quote and opted-in through the same layout provider, so there is one quote request and one writer.
+- `TorridTemplateViewModel` owns the holder, so the same instance survives rotation. That matters because the SDK's info screen keeps the opening card's callback across a rotation, and that callback writes into the holder it was bound to. For process death the ViewModel saves the subtotal and the shopper's choices through `SavedStateHandle` (`toBundle` / `torridBagStateFrom`). The quote is not saved; it is fetched again.
 
 The host owns navigation. The buttons only call your lambdas. Labels are computed live from the state every time it changes (`{total}` is subtotal plus price in `BigDecimal`), so do not cache button text.
 
