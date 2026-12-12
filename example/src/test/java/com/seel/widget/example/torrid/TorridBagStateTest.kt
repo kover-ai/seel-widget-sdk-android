@@ -3,6 +3,8 @@ package com.seel.widget.example.torrid
 import com.google.gson.Gson
 import com.seel.widget.models.QuotesResponse
 import com.seel.widget.theme.SeelCheckoutPlusLabels
+import com.seel.widget.ui.layout.ToggleStyle
+import com.seel.widget.ui.layout.WFPWidgetLayoutData
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +81,18 @@ class TorridBagStateTest {
             assertFalse(s.showsWorryFreeRow)
             assertEquals("211.87", s.total.toPlainString())
             assertFalse(resolved(s).primaryVisible)
+        }
+    }
+
+    @Test
+    fun anAcceptedQuoteWithoutAUsablePriceIsNotPricedOrShown() {
+        for (price in listOf(null, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val s = state()
+            s.quote!!.price = price
+            s.setOptedIn(true)
+            assertNull(s.price)
+            assertFalse(s.showsWorryFreeRow)
+            assertFalse(TorridCardParts.shouldShow(WFPWidgetLayoutData(s.quote, false, ToggleStyle.CHECKBOX_STYLE, true, null, null, null, true)))
         }
     }
 

@@ -4,11 +4,20 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.seel.widget.ui.SeelCheckoutPlusView
+import com.seel.widget.ui.SeelWFPView
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,14 +98,62 @@ class TorridScreensTest {
     }
 
     @Test
-    fun theOptInSurvivesRecreation() {
-        val restoration = StateRestorationTester(rule)
-        var state: TorridBagState? = null
-        restoration.setContent {
-            state = rememberSaveable(saver = TorridBagStateSaver) { TorridBagState() }
+    fun aCardRemovedWhileItsQuoteIsInFlightDoesNotWriteIntoTheHolder() {
+        val state = shipOnly()
+        val server = quoteHost().server
+        var show by mutableStateOf(true)
+        rule.setContent {
+            val provider = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }
+            if (show) TorridCard(state, provider)
         }
-        rule.runOnIdle { state!!.setOptedIn(true) }
-        restoration.emulateSavedInstanceStateRestore()
-        rule.runOnIdle { assertTrue(state!!.optedIn) }
+        awaitMain { server.requestCount == 1 }
+        val released = wfpViews().single()
+
+        show = false
+        rule.waitForIdle()
+        quoteHost().enqueue(TorridFixtures.QUOTE_JSON.replace("1.98", "9.99"))
+        awaitMain { released.texts().any { it.endsWith("\$9.99") } }
+
+        assertEquals(1.98, state.price!!, 0.0)
     }
+
+    @Test
+    fun theCheckoutScreenRequestsOneQuoteAndRendersTheReviewCardFromTheHolder() {
+        val state = TorridBagState()
+        repeat(3) { quoteHost().enqueue(TorridFixtures.QUOTE_JSON) }
+        rule.setContent { TorridTemplateApp(state) }
+        awaitMain { state.quote != null }
+
+        rule.runOnIdle { checkoutPlus().getChildAt(1).performClick() }
+        rule.waitForIdle()
+        awaitMain { quoteHost().server.requestCount >= 2 }
+        rule.waitForIdle()
+
+        assertEquals(1, wfpViews().size)
+        assertEquals(2, quoteHost().server.requestCount)
+        assertEquals(2, rule.activity.window.decorView.texts().count { it == "Worry-Free Purchase® for \$1.98" })
+    }
+
+    @Test
+    fun theScenarioPickerScrollsSidewaysAndStaysBelowATallScreen() {
+        val state = TorridBagState()
+        quoteHost().enqueue(TorridFixtures.QUOTE_JSON)
+        rule.setContent { TorridTemplateApp(state) }
+        awaitMain { state.quote != null }
+
+        rule.onNodeWithText(TorridScenario.SHIP_ONLY.label).assertIsDisplayed()
+        rule.onNode(hasAnyChild(hasText(TorridScenario.SHIP_ONLY.label)), useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+    }
+
+    private var host: QuoteHost? = null
+
+    private fun quoteHost() = host ?: QuoteHost(rule.activity.applicationContext).also { host = it }
+
+    @After
+    fun tearDown() {
+        host?.close()
+    }
+
+    private fun wfpViews() = rule.activity.window.decorView.all<SeelWFPView>()
 }

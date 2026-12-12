@@ -1,9 +1,13 @@
 package com.seel.widget.example.torrid
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,17 +87,43 @@ fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifie
         },
         modifier = modifier.fillMaxWidth(),
         update = { it.setToggleState(state.optedIn) },
+        // A request still in flight on a card that left the screen would otherwise write into the holder. A rotation
+        // keeps only the info screen's path: it may be open over the activity and still opts in through this view.
+        onRelease = {
+            if (it.context.activity()?.isChangingConfigurations == true) it.mirrorShownQuoteOnly(state)
+            else it.setOptedInCallback(null)
+        },
     )
 }
 
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+// Read-only cards render the holder's quote instead of hosting a SeelWFPView: a second view would request its
+// own quote and both responses would race into the same holder.
+@Composable
+fun TorridReviewCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) =
+    ProviderCard(provider, state.quote, state.optedIn, modifier)
+
 // Previews and tests only: it feeds the provider through its public contract, so it never goes through setup
-// or the opt-in callback, which a real screen must.
+// or the opt-in callback, which an interactive card must.
 @Composable
 fun LayoutProviderPreview(
     provider: WFPWidgetLayoutProvider,
     quote: QuotesResponse = TorridFixtures.quote(),
     toggleOn: Boolean = false,
     modifier: Modifier = Modifier,
+) = ProviderCard(provider, quote, toggleOn, modifier)
+
+@Composable
+private fun ProviderCard(
+    provider: WFPWidgetLayoutProvider,
+    quote: QuotesResponse?,
+    toggleOn: Boolean,
+    modifier: Modifier,
 ) {
     AndroidView(
         factory = { context ->
@@ -123,7 +153,7 @@ enum class TorridScenario(val label: String) {
 // quote says, so their states are covered by the card tests and screenshots, which use the fixture.
 @Composable
 fun TorridScenarioPicker(state: TorridBagState, modifier: Modifier = Modifier) {
-    Row(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         TorridScenario.values().forEach { scenario ->
             BasicText(
                 scenario.label,

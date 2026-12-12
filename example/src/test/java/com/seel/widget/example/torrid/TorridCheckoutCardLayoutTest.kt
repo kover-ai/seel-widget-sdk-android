@@ -9,7 +9,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.layout.ToggleStyle
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions
+import com.seel.widget.ui.layout.WFPWidgetLayoutData
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,6 +112,30 @@ class TorridCheckoutCardLayoutTest {
     }
 
     @Test
+    fun checkboxIsDisabledAndAsksNothingWhileLoadingOrWithoutAQuote() {
+        val requests = mutableListOf<Boolean>()
+        val provider = TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX)
+        val container = FrameLayout(context)
+        provider.buildLayout(container, WFPWidgetLayoutActions({}, { requests += it }, {}))
+        val box = container.all<CheckBox>().single()
+
+        provider.updateLayout(container, loadingData(false))
+        assertFalse(box.isEnabled)
+        box.performClick()
+
+        val quoted = WFPWidgetLayoutData(TorridFixtures.quote(), false, ToggleStyle.CHECKBOX_STYLE, false, null, null, null, true)
+        provider.updateLayout(container, WFPWidgetLayoutData(TorridFixtures.quote(), true, ToggleStyle.CHECKBOX_STYLE, false, null, null, null, true))
+        assertFalse("a refresh in flight", box.isEnabled)
+        box.performClick()
+        assertTrue(requests.isEmpty())
+
+        provider.updateLayout(container, quoted)
+        assertTrue(box.isEnabled)
+        box.performClick()
+        assertEquals(listOf(true), requests)
+    }
+
+    @Test
     fun readOnlyHasNoCheckbox() {
         install(TorridCheckoutCardLayout.Mode.READ_ONLY)
         host.load(TorridFixtures.QUOTE_JSON)
@@ -124,6 +150,16 @@ class TorridCheckoutCardLayoutTest {
         val coverage = "Covers shipping mishaps (lost, stolen, and damaged packages), free returns, and extended return windows."
         assertTrue(view.texts().contains("$coverage Learn more"))
         assertTrue(view.texts().contains("Powered by Seel"))
+    }
+
+    @Test
+    fun learnMoreTargetIsAtLeast48dpWithShortCoverageCopy() {
+        install(TorridCheckoutCardLayout.Mode.READ_ONLY)
+        val longCopy = TorridFixtures.quote().extraInfo!!.coverageDetailsText!!.first()
+        host.load(TorridFixtures.QUOTE_JSON.replace(longCopy, "Short."))
+        view.layoutAt360dp()
+        val body = view.all<TextView>().single { it.text.endsWith(TorridCardParts.LEARN_MORE) }
+        assertTrue("height ${body.height}", body.height >= view.dpToPx(48))
     }
 
     @Test
@@ -146,6 +182,13 @@ class TorridCheckoutCardLayoutTest {
         assertEquals(View.GONE, view.visibility)
 
         host.load(rejected(TorridFixtures.QUOTE_JSON))
+        assertEquals(View.GONE, view.visibility)
+    }
+
+    @Test
+    fun hiddenForAnAcceptedQuoteWithoutAPrice() {
+        install(TorridCheckoutCardLayout.Mode.CHECKBOX)
+        host.load(TorridFixtures.QUOTE_JSON.replace("\"price\":1.98", "\"price\":null"))
         assertEquals(View.GONE, view.visibility)
     }
 

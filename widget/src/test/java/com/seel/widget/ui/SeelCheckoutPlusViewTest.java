@@ -253,4 +253,26 @@ public class SeelCheckoutPlusViewTest {
         view.setState(new SeelCheckoutPlusState.Builder().build());
         assertEquals(PRIMARY_BG, secondaryFill());
     }
+
+    @Test
+    public void hiddenCheckoutPlusLeavesNoGapAboveCheckout() {
+        view.setState(new SeelCheckoutPlusState.Builder().setSubtotal(100).build());
+        layout();
+
+        assertEquals(View.GONE, primary().getVisibility());
+        assertEquals(0, secondary().getTop());
+        assertEquals(secondary().getHeight(), view.getHeight());
+    }
+
+    @Test
+    public void theGapComesBackWhenCheckoutPlusShowsAgain() {
+        int gap = Math.round(8 * context.getResources().getDisplayMetrics().density);
+        view.setState(new SeelCheckoutPlusState.Builder().setSubtotal(100).build());
+        layout();
+
+        view.setState(quoted().build());
+        layout();
+
+        assertEquals(primary().getBottom() + gap, secondary().getTop());
+    }
 }

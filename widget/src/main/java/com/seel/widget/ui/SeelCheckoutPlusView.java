@@ -106,6 +106,13 @@ public class SeelCheckoutPlusView extends LinearLayout {
         float radius = dp(theme.getButtonCornerRadiusDp());
 
         primary.setVisibility(r.primaryVisible ? VISIBLE : GONE);
+        // The gap belongs between the two buttons; with Checkout+ gone it would pad the top of Checkout.
+        LayoutParams secondaryParams = (LayoutParams) secondary.getLayoutParams();
+        int gap = r.primaryVisible ? dp(GAP_DP) : 0;
+        if (secondaryParams.topMargin != gap) {
+            secondaryParams.topMargin = gap;
+            secondary.requestLayout();
+        }
         primary.setEnabled(r.primaryEnabled);
         primary.setSelected(state.isOptedIn());
         int primaryBg = r.primaryEnabled

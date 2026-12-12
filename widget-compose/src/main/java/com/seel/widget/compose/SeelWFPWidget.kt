@@ -62,9 +62,9 @@ fun SeelWFPWidget(
     onCoverageChange: (covered: Boolean, quote: QuotesResponse?) -> Unit = { _, _ -> },
     onQuoteResult: SeelApiClient.SeelApiCallback<QuotesResponse>? = null,
     refreshKey: Any? = null,
-    update: (SeelWFPView) -> Unit = {},
     layoutProvider: WFPWidgetLayoutProvider? = null,
     infoLayoutProvider: WFPInfoLayoutProvider? = null,
+    update: (SeelWFPView) -> Unit = {},
 ) {
     val currentOnOptedInChange by rememberUpdatedState(onOptedInChange)
     val currentOnCoverageChange by rememberUpdatedState(onCoverageChange)

@@ -18,6 +18,7 @@ import com.seel.widget.models.QuotesResponse
 import com.seel.widget.network.NetworkError
 import com.seel.widget.network.SeelApiClient
 import com.seel.widget.ui.SeelSwitch
+import com.seel.widget.ui.SeelWFPView
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions
 import com.seel.widget.ui.layout.WFPWidgetLayoutData
 import com.seel.widget.ui.layout.WFPWidgetLayoutProvider
@@ -446,6 +447,23 @@ class SeelWFPWidgetTest {
         drainMain()
 
         assertEquals(1, spy.builds)
+    }
+
+    @Test
+    fun aTrailingLambdaIsTheUpdateBlockAndRunsWithTheProviderApplied() {
+        val spy = SpyProvider()
+        var updatedWith: SeelWFPView? = null
+        var buildsSeenByUpdate = -1
+        rule.setContent {
+            SeelWFPWidget(quoteFor("cart_1"), optedIn = true, onOptedInChange = {}, layoutProvider = spy) { view ->
+                updatedWith = view
+                buildsSeenByUpdate = spy.builds
+            }
+        }
+        rule.waitForIdle()
+
+        assertTrue(updatedWith != null)
+        assertEquals(1, buildsSeenByUpdate)
     }
 
     @Test

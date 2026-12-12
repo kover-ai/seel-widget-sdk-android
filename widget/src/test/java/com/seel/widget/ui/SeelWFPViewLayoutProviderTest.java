@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -12,6 +13,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -19,6 +21,7 @@ import android.widget.Button;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.seel.widget.TestSupport;
+import com.seel.widget.core.Constants;
 import com.seel.widget.core.SeelClient;
 import com.seel.widget.core.SeelEnvironment;
 import com.seel.widget.models.QuotesRequest;
@@ -30,6 +33,7 @@ import com.seel.widget.ui.layout.WFPInfoLayoutProvider;
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions;
 import com.seel.widget.ui.layout.WFPWidgetLayoutData;
 import com.seel.widget.ui.layout.WFPWidgetLayoutProvider;
+import com.seel.widget.utils.DpPxUtils;
 
 import org.junit.After;
 import org.junit.Before;
@@ -222,6 +226,71 @@ public class SeelWFPViewLayoutProviderTest {
         loadQuote(view, EBTH_QUOTE, false);
         assertEquals(1, spy.builds.get());
         assertEquals("the removed provider must get no more calls", updatesAfterNull, spy.updates.size());
+    }
+
+    @Test
+    public void theDefaultLayoutKeepsItsPaddingAndBackgroundOnAFreshView() {
+        SeelWFPView view = new SeelWFPView(context);
+
+        int padding = DpPxUtils.dp(16);
+        assertEquals(padding, view.getPaddingTop());
+        assertEquals(padding, view.getPaddingStart());
+        assertTrue(view.getBackground() instanceof ColorDrawable);
+        assertEquals(Constants.BACKGROUND_COLOR, ((ColorDrawable) view.getBackground()).getColor());
+    }
+
+    @Test
+    public void aCustomProviderStartsFromAPlainContainerAfterTheDefaultLayout() throws Exception {
+        SeelWFPView view = new SeelWFPView(context);
+        loadQuote(view, DEFAULT_QUOTE.replace("accepted", "rejected"), true);
+        assertEquals(0.9f, view.getAlpha(), 0f);
+
+        view.setLayoutProvider(new SpyWidgetProvider());
+
+        assertEquals(0, view.getPaddingTop());
+        assertEquals(0, view.getPaddingStart());
+        assertEquals(0, view.getPaddingEnd());
+        assertEquals(0, view.getPaddingBottom());
+        assertNull(view.getBackground());
+        assertEquals(1f, view.getAlpha(), 0f);
+    }
+
+    @Test
+    public void aCustomProviderStartsFromAPlainContainerAfterTheEbthLayout() throws Exception {
+        SeelWFPView view = new SeelWFPView(context);
+        loadQuote(view, EBTH_QUOTE, true);
+        assertTrue(view.hasOnClickListeners());
+        assertFalse(view.getClipToPadding());
+
+        view.setLayoutProvider(new SpyWidgetProvider());
+
+        assertFalse(view.hasOnClickListeners());
+        assertFalse(view.isClickable());
+        assertTrue(view.getClipToPadding());
+        assertEquals(0, view.getPaddingTop());
+    }
+
+    @Test
+    public void aCustomProviderThatIgnoresVisibilityIsShownAfterTheDefaultLayoutHidItsContainer() {
+        SeelWFPView view = new SeelWFPView(context);
+        assertEquals("the default layout hides the view until a quote arrives", View.GONE, view.getVisibility());
+
+        view.setLayoutProvider(new SpyWidgetProvider());
+
+        assertEquals(View.VISIBLE, view.getVisibility());
+    }
+
+    @Test
+    public void aHostClickListenerAndClipToPaddingSurviveTheFirstQuote() throws Exception {
+        SeelWFPView view = new SeelWFPView(context);
+        view.setOnClickListener(v -> { });
+        view.setClipToPadding(false);
+
+        loadQuote(view, DEFAULT_QUOTE, true);
+
+        assertTrue(view.hasOnClickListeners());
+        assertTrue(view.isClickable());
+        assertFalse(view.getClipToPadding());
     }
 
     @Test
