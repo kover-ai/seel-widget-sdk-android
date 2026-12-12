@@ -97,4 +97,7 @@ tasks.withType(Test).configureEach {
     filter {
         if (snapshotRun) includeTestsMatching '*SnapshotTest' else excludeTestsMatching '*SnapshotTest'
     }
+    // The Robolectric tests launch ComponentActivity from ui-test-manifest, which only the debug manifest merges;
+    // shipping it in the release app just to test there is worse than skipping release.
+    if (name == 'testReleaseUnitTest' && !snapshotRun) enabled = false
 }
