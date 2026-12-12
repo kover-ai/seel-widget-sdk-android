@@ -8,6 +8,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.seel.widget.ui.SeelCheckoutPlusView
@@ -127,6 +132,18 @@ class TorridScreensTest {
         assertEquals(1, wfpViews().size)
         assertEquals(2, quoteHost().server.requestCount)
         assertEquals(2, rule.activity.window.decorView.texts().count { it == "Worry-Free Purchase® for \$1.98" })
+    }
+
+    @Test
+    fun theScenarioPickerScrollsSidewaysAndStaysBelowATallScreen() {
+        val state = TorridBagState()
+        quoteHost().enqueue(TorridFixtures.QUOTE_JSON)
+        rule.setContent { TorridTemplateApp(state) }
+        awaitMain { state.quote != null }
+
+        rule.onNodeWithText(TorridScenario.SHIP_ONLY.label).assertIsDisplayed()
+        rule.onNode(hasAnyChild(hasText(TorridScenario.SHIP_ONLY.label)), useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
     }
 
     private var host: QuoteHost? = null

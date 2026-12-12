@@ -4,6 +4,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -139,7 +140,7 @@ enum class TorridScenario(val label: String) {
 // quote says, so their states are covered by the card tests and screenshots, which use the fixture.
 @Composable
 fun TorridScenarioPicker(state: TorridBagState, modifier: Modifier = Modifier) {
-    Row(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         TorridScenario.values().forEach { scenario ->
             BasicText(
                 scenario.label,

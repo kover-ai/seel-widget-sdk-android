@@ -59,14 +59,17 @@ internal fun TorridTemplateApp(state: TorridBagState) {
     BackHandler(onCheckout) { onCheckout = false }
 
     Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
+        // Without the weight the scrolling screen takes every pixel and pushes the picker off screen.
+        val screen = Modifier.weight(1f)
         if (onCheckout) {
             TorridCheckoutScreen(
                 state,
                 widget = { TorridCard(state, checkbox) },
                 reviewWidget = { TorridReviewCard(state, review) },
+                modifier = screen,
             )
         } else {
-            TorridBagScreen(state, widget = { TorridCard(state, cart) }, onNavigate = { onCheckout = true })
+            TorridBagScreen(state, widget = { TorridCard(state, cart) }, onNavigate = { onCheckout = true }, modifier = screen)
         }
         TorridScenarioPicker(state)
     }
