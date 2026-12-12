@@ -1,5 +1,7 @@
 package com.seel.widget.example.torrid
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import com.seel.widget.core.FormatMoney
@@ -77,7 +79,12 @@ fun SeelWFPView.mirrorInto(state: TorridBagState) =
         if (quote?.status == QuoteStatus.ACCEPTED.getValue()) state.setOptedIn(opted)
         // The holder may refuse (mixed cart); the SDK has already flipped its own toggle and nothing recomposes.
         setToggleState(state.optedIn)
+        // The info screen's opt-in assigns the SDK toggle after this callback returns, so re-assert once it has.
+        if (state.optedIn != opted) mainHandler.post { setToggleState(state.optedIn) }
     }
+
+// View.post queues on a detached view until it is attached; the re-assert must run either way.
+private val mainHandler = Handler(Looper.getMainLooper())
 
 // The view starts opted in, so align it before setup or the first quote would opt the shopper in.
 fun SeelWFPView.bindTo(state: TorridBagState) {

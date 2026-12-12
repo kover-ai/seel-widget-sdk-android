@@ -3,7 +3,9 @@ package com.seel.widget.example.torrid
 import android.content.Context
 import android.os.Looper
 import android.widget.CheckBox
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.seel.widget.ui.SeelWFPInfoActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,7 +35,10 @@ class TorridOptInMirrorTest {
     }
 
     @After
-    fun tearDown() = host.close()
+    fun tearDown() {
+        host.close()
+        SeelWFPInfoActivity.setStaticCallbacks(null, null, null, null)
+    }
 
     @Test
     fun anOptedOutHolderStaysOptedOutAfterTheFirstQuoteAndTapsLandInTheHolder() {
@@ -75,6 +80,19 @@ class TorridOptInMirrorTest {
     }
 
     @Test
+    fun optingInFromTheInfoScreenInAMixedCartLeavesTheCheckboxUnchecked() {
+        state.setMixedCart(true)
+        host.load(TorridFixtures.QUOTE_JSON)
+        host.view.all<TextView>().single { it.text.endsWith(TorridCardParts.LEARN_MORE) }.performClick()
+
+        infoScreenOptIn().onOptedInClicked()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(state.optedIn)
+        assertFalse(host.view.all<CheckBox>().single().isChecked)
+    }
+
+    @Test
     fun aQuoteErrorKeepsTheShoppersOptInAndTheNextAcceptedQuoteRestoresCoverage() {
         host.load(TorridFixtures.QUOTE_JSON)
         host.view.all<CheckBox>().single().performClick()
@@ -107,4 +125,10 @@ class TorridOptInMirrorTest {
         assertNull(state.price)
         assertFalse(state.showsWorryFreeRow)
     }
+
+    // The info activity calls this listener for its Opt in button; launching the activity adds nothing here.
+    private fun infoScreenOptIn(): SeelWFPInfoActivity.OptedInClickListener =
+        SeelWFPInfoActivity::class.java.getDeclaredField("staticOptedInClickListener")
+            .apply { isAccessible = true }
+            .get(null) as SeelWFPInfoActivity.OptedInClickListener
 }
