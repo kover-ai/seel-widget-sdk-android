@@ -1,5 +1,8 @@
 package com.seel.widget.example.torrid
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,9 +87,16 @@ fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifie
         },
         modifier = modifier.fillMaxWidth(),
         update = { it.setToggleState(state.optedIn) },
-        // A request still in flight on a card that left the screen would otherwise write into the holder.
-        onRelease = { it.setOptedInCallback(null) },
+        // A request still in flight on a card that left the screen would otherwise write into the holder. A rotation
+        // keeps the callback: the info screen may be open over the activity and still opts in through this view.
+        onRelease = { if (it.context.activity()?.isChangingConfigurations != true) it.setOptedInCallback(null) },
     )
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
 }
 
 // Read-only cards render the holder's quote instead of hosting a SeelWFPView: a second view would request its

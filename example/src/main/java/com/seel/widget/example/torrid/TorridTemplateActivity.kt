@@ -36,8 +36,9 @@ class TorridTemplateActivity : ComponentActivity() {
     }
 }
 
-// The SDK's info screen keeps the callback of the card that opened it across a rotation, and that callback holds
-// this holder, so the holder must outlive the activity instead of being restored as a new instance.
+// The info screen is translucent, so a rotation with it open recreates this activity underneath. It keeps the
+// opening card's callback (TorridCard keeps it across a configuration change), and that callback holds this holder,
+// so the holder must outlive the activity instead of being restored as a new instance.
 class TorridTemplateViewModel(handle: SavedStateHandle) : ViewModel() {
     val state: TorridBagState = handle.get<Bundle>(STATE_KEY)?.let(::torridBagStateFrom) ?: TorridBagState()
 
