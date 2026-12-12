@@ -48,6 +48,9 @@ class TorridCheckoutCardLayout(
 
         title = TorridCardParts.textView(ctx, theme.titleTextSizeSp, theme.titleTypeface, theme.textPrimary)
         body = TorridCardParts.textView(ctx, theme.captionTextSizeSp, theme.captionTypeface, theme.textSecondary).apply {
+            // The body is the Learn more tap target, so short coverage copy must not shrink it below 48dp.
+            minHeight = dp(ctx, 48)
+            gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { actions.onInfoTapped.run() }
             // TalkBack reads the body as one node, so Learn more needs its own labelled action.
             ViewCompat.addAccessibilityAction(this, TorridCardParts.LEARN_MORE) { _, _ ->

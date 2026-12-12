@@ -127,6 +127,16 @@ class TorridCheckoutCardLayoutTest {
     }
 
     @Test
+    fun learnMoreTargetIsAtLeast48dpWithShortCoverageCopy() {
+        install(TorridCheckoutCardLayout.Mode.READ_ONLY)
+        val longCopy = TorridFixtures.quote().extraInfo!!.coverageDetailsText!!.first()
+        host.load(TorridFixtures.QUOTE_JSON.replace(longCopy, "Short."))
+        view.layoutAt360dp()
+        val body = view.all<TextView>().single { it.text.endsWith(TorridCardParts.LEARN_MORE) }
+        assertTrue("height ${body.height}", body.height >= view.dpToPx(48))
+    }
+
+    @Test
     fun learnMoreIsReachableThroughALabelledAccessibilityAction() {
         install(TorridCheckoutCardLayout.Mode.CHECKBOX)
         host.load(TorridFixtures.QUOTE_JSON)
