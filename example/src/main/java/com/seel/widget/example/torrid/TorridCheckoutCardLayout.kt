@@ -79,7 +79,8 @@ class TorridCheckoutCardLayout(
             // CheckBox flips itself on click; the SDK's answer, not the tap, decides the final state.
             setOnClickListener {
                 isChecked = isOn
-                actions.onToggleChanged.onChanged(!isOn)
+                // performClick runs the listener on a disabled view too; the SDK would answer with a forced false.
+                if (isEnabled) actions.onToggleChanged.onChanged(!isOn)
             }
         }
         if (mode == Mode.CHECKBOX) {
@@ -92,6 +93,8 @@ class TorridCheckoutCardLayout(
     override fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData) {
         isOn = data.isToggleOn
         checkbox.isChecked = isOn
+        // Without a usable quote, or while one loads, the SDK refuses any opt-in, so the box must not offer one.
+        checkbox.isEnabled = !data.isLoading && data.quoteResponse?.let(TorridCardParts::isUsable) == true
         container.visibleIf(TorridCardParts.shouldShow(data))
         val quote = data.quoteResponse
         if (quote == null) {

@@ -9,7 +9,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.layout.ToggleStyle
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions
+import com.seel.widget.ui.layout.WFPWidgetLayoutData
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,6 +109,30 @@ class TorridCheckoutCardLayoutTest {
         box.performClick()
 
         assertTrue("with no host answering, the box stays where the data put it", box.isChecked)
+    }
+
+    @Test
+    fun checkboxIsDisabledAndAsksNothingWhileLoadingOrWithoutAQuote() {
+        val requests = mutableListOf<Boolean>()
+        val provider = TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX)
+        val container = FrameLayout(context)
+        provider.buildLayout(container, WFPWidgetLayoutActions({}, { requests += it }, {}))
+        val box = container.all<CheckBox>().single()
+
+        provider.updateLayout(container, loadingData(false))
+        assertFalse(box.isEnabled)
+        box.performClick()
+
+        val quoted = WFPWidgetLayoutData(TorridFixtures.quote(), false, ToggleStyle.CHECKBOX_STYLE, false, null, null, null, true)
+        provider.updateLayout(container, WFPWidgetLayoutData(TorridFixtures.quote(), true, ToggleStyle.CHECKBOX_STYLE, false, null, null, null, true))
+        assertFalse("a refresh in flight", box.isEnabled)
+        box.performClick()
+        assertTrue(requests.isEmpty())
+
+        provider.updateLayout(container, quoted)
+        assertTrue(box.isEnabled)
+        box.performClick()
+        assertEquals(listOf(true), requests)
     }
 
     @Test
