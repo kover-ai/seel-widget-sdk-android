@@ -281,6 +281,19 @@ public class SeelWFPViewLayoutProviderTest {
     }
 
     @Test
+    public void aHostClickListenerAndClipToPaddingSurviveTheFirstQuote() throws Exception {
+        SeelWFPView view = new SeelWFPView(context);
+        view.setOnClickListener(v -> { });
+        view.setClipToPadding(false);
+
+        loadQuote(view, DEFAULT_QUOTE, true);
+
+        assertTrue(view.hasOnClickListeners());
+        assertTrue(view.isClickable());
+        assertFalse(view.getClipToPadding());
+    }
+
+    @Test
     public void viewWithoutAProviderKeepsTheFactoryLayout() {
         SeelWFPView withSpy = new SeelWFPView(context);
         SpyWidgetProvider spy = new SpyWidgetProvider();

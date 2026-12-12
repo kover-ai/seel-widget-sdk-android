@@ -109,20 +109,21 @@ public class SeelWFPView extends LinearLayout {
     }
 
     private void buildDefaultLayout() {
-        rebuildLayout(null);
+        rebuildLayout(null, false);
     }
 
     /**
      * Tear down existing layout and rebuild with the correct provider for the given brandType.
      */
-    private void rebuildLayout(String brandType) {
-        installLayoutProvider(WFPWidgetLayoutFactory.provider(brandType));
+    private void rebuildLayout(String brandType, boolean resetContainer) {
+        installLayoutProvider(WFPWidgetLayoutFactory.provider(brandType), resetContainer);
     }
 
-    private void installLayoutProvider(WFPWidgetLayoutProvider provider) {
+    // Only a swap to or from a custom provider resets: built-in swaps (the first quote's type, default to EBTH)
+    // must keep a click listener or clipToPadding the host set on this view, as released versions did.
+    private void installLayoutProvider(WFPWidgetLayoutProvider provider, boolean resetContainer) {
         removeAllViews();
-        // Skipped for the first layout so attributes a host set in XML still apply to it.
-        if (layoutProvider != null) resetContainer();
+        if (resetContainer) resetContainer();
         layoutProvider = provider;
         layoutProvider.buildLayout(this, new WFPWidgetLayoutActions(
                 this::displayInfo,
@@ -217,9 +218,9 @@ public class SeelWFPView extends LinearLayout {
         if (provider == customLayoutProvider) return;
         customLayoutProvider = provider;
         if (provider != null) {
-            installLayoutProvider(provider);
+            installLayoutProvider(provider, true);
         } else {
-            rebuildLayout(quoteResponse != null ? quoteResponse.getType() : null);
+            rebuildLayout(quoteResponse != null ? quoteResponse.getType() : null, true);
         }
     }
 
@@ -369,7 +370,7 @@ public class SeelWFPView extends LinearLayout {
 
                     if (customLayoutProvider == null
                             && !java.util.Objects.equals(response.getType(), previousType)) {
-                        rebuildLayout(response.getType());
+                        rebuildLayout(response.getType(), false);
                     } else {
                         refreshLayout();
                     }

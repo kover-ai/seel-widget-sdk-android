@@ -12,7 +12,7 @@
 - **Behaviour change (all hosts):** `SeelWFPInfoActivity.onDestroy` keeps the static opt-in callbacks across rotation and clears them only when the activity is finishing, so an opt-in tapped after a rotation is no longer dropped
 - Add experimental layout injection: `SeelWFPView.setLayoutProvider` / `setInfoLayoutProvider` over `WFPWidgetLayoutProvider`, `WFPWidgetLayoutData`, `WFPWidgetLayoutActions`, `WFPWidgetDefaults` and `WFPInfoLayoutProvider`; `SeelWFPWidget` gains `layoutProvider` and `infoLayoutProvider` params, placed before `update` so `update` stays last and trailing lambdas compile
 - Add experimental Checkout+ components: `SeelTheme`, `SeelCheckoutPlusCopy`, `SeelCheckoutPlusState`, `SeelCheckoutPlusView` and Compose `SeelCheckoutPlus`. A hidden Checkout+ leaves no gap above Checkout
-- `SeelWFPView` resets its own visibility, padding, background, alpha, clipToPadding and click listener before installing a different layout provider, so state one provider set no longer leaks into the next (the first layout still keeps XML attributes)
+- `SeelWFPView` resets its own visibility, padding, background, alpha, clipToPadding and click listener when a custom layout provider is set or removed, so state the previous layout set does not leak into it. Built-in layout swaps (the first quote, default to EBTH) reset nothing, so a click listener or clipToPadding the host set on the view is kept as before
 
 ## Version 1.1.0
 - Refine EBTH widget and info modal font weights, sizes, and formatting
