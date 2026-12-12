@@ -8,6 +8,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -71,5 +72,39 @@ class TorridOptInMirrorTest {
         assertNotNull(state.quote)
         assertEquals(null, state.price)
         assertFalse(state.optedIn)
+    }
+
+    @Test
+    fun aQuoteErrorKeepsTheShoppersOptInAndTheNextAcceptedQuoteRestoresCoverage() {
+        host.load(TorridFixtures.QUOTE_JSON)
+        host.view.all<CheckBox>().single().performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(state.optedIn)
+
+        host.loadError()
+        assertTrue(state.optedIn)
+        assertNull(state.quote)
+        assertNull(state.price)
+        assertFalse(state.showsWorryFreeRow)
+        assertEquals("211.87", state.total.toPlainString())
+
+        host.load(TorridFixtures.QUOTE_JSON)
+        assertTrue(state.optedIn)
+        assertTrue(state.showsWorryFreeRow)
+        assertEquals("213.85", state.total.toPlainString())
+        assertTrue(host.view.all<CheckBox>().single().isChecked)
+    }
+
+    @Test
+    fun aRejectedQuoteKeepsTheShoppersOptInWithoutPricingIt() {
+        host.load(TorridFixtures.QUOTE_JSON)
+        host.view.all<CheckBox>().single().performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        host.load(rejected(TorridFixtures.QUOTE_JSON))
+
+        assertTrue(state.optedIn)
+        assertNull(state.price)
+        assertFalse(state.showsWorryFreeRow)
     }
 }

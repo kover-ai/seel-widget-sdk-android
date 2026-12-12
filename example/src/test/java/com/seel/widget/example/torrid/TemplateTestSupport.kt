@@ -32,8 +32,15 @@ internal class QuoteHost(private val context: Context) {
         view.setOptedInCallback { opted, _ -> optedIn += opted }
     }
 
-    fun load(quoteJson: String) {
-        server.enqueue(MockResponse().setResponseCode(200).setBody(quoteJson))
+    fun enqueue(quoteJson: String, code: Int = 200) {
+        server.enqueue(MockResponse().setResponseCode(code).setBody(quoteJson))
+    }
+
+    // A 4xx fails at once; a 5xx would be retried with backoff.
+    fun loadError() = load("{}", 400)
+
+    fun load(quoteJson: String, code: Int = 200) {
+        enqueue(quoteJson, code)
         val request = QuotesRequest().apply {
             cartID = "c1"
             merchantID = "m1"

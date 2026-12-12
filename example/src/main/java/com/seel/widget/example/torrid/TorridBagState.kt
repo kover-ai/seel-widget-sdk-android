@@ -72,7 +72,9 @@ class TorridBagState(val subtotal: Double = TorridFixtures.BAG_SUBTOTAL) {
 fun SeelWFPView.mirrorInto(state: TorridBagState) =
     setOptedInCallback { opted, quote ->
         state.setQuote(quote)
-        state.setOptedIn(opted)
+        // The SDK also reports a forced false on a quote error, a rejected quote or a tap while loading. That is not
+        // the shopper's choice; the holder's price already drops coverage without an accepted quote.
+        if (quote?.status == QuoteStatus.ACCEPTED.getValue()) state.setOptedIn(opted)
         // The holder may refuse (mixed cart); the SDK has already flipped its own toggle and nothing recomposes.
         setToggleState(state.optedIn)
     }
