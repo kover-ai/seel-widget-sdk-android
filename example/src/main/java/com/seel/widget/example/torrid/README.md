@@ -1,0 +1,177 @@
+# Torrid Checkout+ template (Android)
+
+A working starting point for Torrid's bag and checkout screens: a Torrid-branded Seel card on the bag, a checkbox card on checkout, a read-only card on review, and the Checkout+ / Checkout button pair. Take it, change the look, wire your own navigation. Nothing here needs Seel to change for you to iterate on colours, fonts, layout or spacing.
+
+## 1. What this folder holds
+
+Meant to copy into your app:
+
+| File | What it is |
+|---|---|
+| `TorridTheme.kt` | `TorridTheme.make()`: the Torrid `SeelTheme` and Checkout+ button copy. Also `TorridCardParts`, small view helpers both cards share. |
+| `TorridCartCardLayout.kt` | Bag card: header band, one row per benefit, "Learn more", "Powered by Seel". A `WFPWidgetLayoutProvider`. |
+| `TorridCheckoutCardLayout.kt` | Checkout card, `Mode.CHECKBOX` or `Mode.READ_ONLY`. A `WFPWidgetLayoutProvider`. |
+| `TorridBagState.kt` | `TorridBagState` holder (the one source of truth for opted-in), `SeelWFPView.bindTo` / `mirrorInto`, and `TorridBagStateSaver`. |
+| `res/drawable/ic_torrid_*.xml` | `ic_torrid_returns`, `ic_torrid_extra_days`, `ic_torrid_shipping` (benefit icons) and `ic_torrid_checkmark` (checkbox tick). Vectors, tinted in code. |
+
+Reference only (shows how the pieces connect; replace with your real screens):
+
+| File | What it is |
+|---|---|
+| `TorridScreens.kt` | Compose bag and checkout screens, `TorridCard` (hosts `SeelWFPView`), a scenario picker for offline demos. |
+| `TorridTemplateActivity.kt` | Activity wiring the screens together. |
+| `TorridFixtures.kt` | A canned quote and request. Drop or replace it: it carries placeholder copy, not real policy copy. |
+
+## 2. Requirements
+
+- SDK: the first release after 1.1.0 that includes `SeelCheckoutPlusView` (Seel will confirm the version). 1.1.0 does not have it.
+- Artifacts: `com.seel.widgetsdk:seel-widget-sdk` (views, theme, layout providers, `SeelCheckoutPlusView`) and, because the template screens are Compose, `com.seel.widgetsdk:seel-widget-sdk-compose` (`SeelCheckoutPlus`). View-only apps skip the Compose artifact.
+- minSdk 24. Java 17.
+- Compose: the SDK's Compose artifact needs runtime and ui 1.5.4 or newer; the example also uses `compose.foundation` 1.5.4 and `activity-compose` 1.8.0. A newer Compose in your app is fine.
+- Experimental: `SeelTheme`, `SeelCheckoutPlusCopy`, `SeelCheckoutPlusState`, `SeelCheckoutPlusView`, `SeelCheckoutPlus`, `setLayoutProvider` and `setInfoLayoutProvider` are marked experimental. They can change before the next minor release, so pin the SDK version and read the changelog when you bump it.
+
+```gradle
+dependencies {
+    implementation 'com.seel.widgetsdk:seel-widget-sdk:<version>'
+    implementation 'com.seel.widgetsdk:seel-widget-sdk-compose:<version>'
+}
+```
+
+## 3. Copy it in
+
+You do not have access to Seel's repository, so Seel sends you this folder. A fork works too if Seel grants access later.
+
+1. Copy the Kotlin files (except fixtures and the example screens if you have your own) into a package in your app module and change the `package` line.
+2. Copy `ic_torrid_*.xml` into your `res/drawable`. The layouts reference them as `R.drawable.ic_torrid_*`, so fix the `import ...example.R` line to your own `R`.
+3. Before you delete `TorridFixtures`, replace its two uses in `TorridBagState`: pass your real cart subtotal instead of the `TorridFixtures.BAG_SUBTOTAL` default, and return your own message instead of `TorridFixtures.mixedCartReason(productName)`. Real screens use the quote the SDK fetches, not the fixture. If you copy the reference screens too, `TorridCard` in `TorridScreens.kt` also builds its request from the fixture; give it your own `QuotesRequest`.
+4. Configure the SDK once at startup, before any screen shows a card (`SeelWidgetSDK.getInstance().configure(context, apiKey)`). The example activity finishes itself when the SDK is not configured, which also covers process restore.
+
+## 4. Theme
+
+`TorridTheme.make()` starts from the defaults and overrides tokens through the real builder:
+
+```kotlin
+SeelTheme.defaultTheme().toBuilder()
+    .setAccent(0xFF5B4CDB.toInt())
+    .setPrimaryButtonBackground(0xFF222222.toInt())
+    .setCardCornerRadiusDp(2f)
+    .setButtonCornerRadiusDp(2f)
+    .setTitleTypeface(Typeface.DEFAULT_BOLD) // BRAND FONT: Torrid swaps in its own Typeface here
+    .setTitleTextSizeSp(14f)
+    .build()
+```
+
+Other setters: `setPrimaryButtonText`, `setSecondaryButtonBackground`, `setSecondaryButtonText`, `setSecondaryButtonBorder`, `setDisabledButtonBackground`, `setDisabledButtonText`, `setTextPrimary`, `setTextSecondary`, `setCardBackground`, `setCardHeaderBackground`, `setCardBorder`, `setLink`, and a `Typeface` plus `TextSizeSp` pair for each of title, body, caption, button title and button subtitle.
+
+Brand font: replace the marked `setTitleTypeface` line, and set the body, caption and button setters the same way, for example `.setBodyTypeface(ResourcesCompat.getFont(context, R.font.torrid_sans)!!)`. `R.font.torrid_sans` is a placeholder: add your own font file under `res/font` and use its name (`context` is any `Context`). Both cards and the button view read fonts from the theme, so one place changes everything.
+
+Button copy is part of the theme too. Placeholders are filled live from the state:
+
+```kotlin
+.setCheckoutPlusCopy(
+    SeelCheckoutPlusCopy.Builder()
+        .setPrimaryTitle("CHECKOUT+ | {total}")
+        .setPrimarySubtitle("{subtotal} + {price} {name}")
+        .setDisabledTitle("CHECKOUT+")
+        .setSecondaryTitle("CHECKOUT | {subtotal}")
+        .build()
+)
+```
+
+Two constants are example-only and live in `TorridTheme`, not in the SDK: `CHECKOUT_CARD_BACKGROUND` (the tinted checkout card fill) and `CHECKBOX_BORDER` (unchecked box outline). Change them freely.
+
+Contrast rule when you change colours: 4.5:1 for text against its background, 3:1 for non-text (borders, the checkbox outline, focus). The disabled button grey is darker than Figma's because the Figma grey fails 4.5:1 against white text.
+
+## 5. Layout providers
+
+A layout provider replaces the built-in card. The interface is `WFPWidgetLayoutProvider` (`com.seel.widget.ui.layout`):
+
+```kotlin
+interface WFPWidgetLayoutProvider {
+    fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions)
+    fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData)
+    fun defaults(): WFPWidgetDefaults
+}
+```
+
+What you receive:
+
+- `actions.onInfoTapped` (`Runnable`): call it from "Learn more" to open the SDK's info screen.
+- `actions.onToggleChanged.onChanged(isOn)`: ask the SDK to flip opt-in. Pass the opposite of the current state.
+- `actions.onDisabledTapped` (`Runnable`): for disabled states, unused by the Torrid cards.
+- `data.quoteResponse` (`QuotesResponse?`), `data.isLoading`, `data.isToggleOn`, `data.isShowDisclaimer`, `data.toggleStyle`.
+
+To change a card, edit `updateLayout` (what shows) or `buildLayout` (the view tree). Keep `updateLayout` idempotent: the SDK calls it on every change, and it is the only place that should read `data`.
+
+Inject it on the view, before `setup`:
+
+```kotlin
+SeelWFPView(context).apply {
+    setLayoutProvider(provider)   // recomposition passes the same instance, so a repeat call must not rebuild
+    bindTo(state)
+    setup(request, null)
+}
+```
+
+In Compose, `remember` the provider so recomposition does not create a new one. `setInfoLayoutProvider(...)` does the same for the info screen opened by "Learn more"; the template leaves it unset, so that screen is the SDK's default and unthemed.
+
+Accessibility the cards already meet, keep it when you edit: every tap target at least 48dp (checkbox, "Learn more"), the checkbox is a real `CheckBox` with a content description and checked state, "Powered by Seel" at least 10sp, and the body text carries an accessibility action named "Learn more" because TalkBack reads that text as one node.
+
+## 6. Checkout+ and Checkout buttons
+
+In Compose use `SeelCheckoutPlus`; in views use `SeelCheckoutPlusView` (`setTheme`, `setState`, `setOnCheckoutPlusClickListener`, `setOnCheckoutClickListener`).
+
+```kotlin
+SeelCheckoutPlus(
+    state = state.checkoutPlusState(),
+    onCheckoutPlus = { state.setOptedIn(true); onNavigate() },
+    onCheckout = { state.setOptedIn(false); onNavigate() },
+    // AndroidView wraps its content by default, which shrinks the buttons to their label width.
+    modifier = Modifier.fillMaxWidth(),
+    theme = theme,
+)
+```
+
+`SeelCheckoutPlusState` is built by `TorridBagState.checkoutPlusState()` from `setSubtotal`, `setCurrency`, `setQuotePrice`, `setLoading`, `setProductName`, `setOptedIn`, `setEligible` and `setIneligibleReason`. The view only reflects it and reports taps: it never navigates, never calls the network and never changes opted-in. A disabled Checkout+ ignores taps.
+
+One source of truth for opted-in. `TorridBagState` owns it:
+
+- The SDK card reports the shopper's tap through `setOptedInCallback`. `mirrorInto` copies it into the holder, then pushes the holder's answer back with `setToggleState` in case the holder refused (for example a mixed cart).
+- The holder pushes to the card with `setToggleState(state.optedIn)` (done in the `update` block of `TorridCard`).
+- The SDK view starts opted in, so `bindTo` calls `setToggleState(state.optedIn)` before `setup`. Without that, the first quote would opt the shopper in.
+- `TorridBagStateSaver` keeps the shopper's choices across rotation. The quote is not saved; it is fetched again.
+
+The host owns navigation. The buttons only call your lambdas. Labels are computed live from the state every time it changes (`{total}` is subtotal plus price in `BigDecimal`), so do not cache button text.
+
+## 7. Server-driven vs code-owned
+
+Comes from the quote (ask Seel to change it, do not patch it in the app):
+
+| Source | Used for |
+|---|---|
+| `quote.price`, `quote.currency` | Every price shown, including the Checkout+ label. |
+| `extra_info.widget_title` | Product name in titles and button copy. |
+| `extra_info.widget_disclaimer` | Disclaimer line in the bag card header. |
+| `extra_info.display_widget_text` | Benefit rows in the bag card. Each entry is `"Title\nCaption"`, split on the first newline. |
+| `extra_info.coverage_details_text` | The checkout card body (first entry). |
+
+Torrid owns: colours, fonts, corner radii, layout, spacing, icons, button copy templates, the eligibility rule and its message, and navigation.
+
+## 8. Do not
+
+- Hardcode prices, totals or price labels. Format the quote's price with `FormatMoney` and let the copy templates fill `{price}`, `{subtotal}` and `{total}`.
+- Hardcode policy copy or figures ($6.00, 90 days, the eligibility sentence). The fixture contains them only as placeholders.
+- Keep a second opted-in flag next to `TorridBagState.optedIn`.
+- Call `SeelWFPView.setCornerRadius` while these layouts are in use. It replaces the card background and drops the fill and border; set the radius with `setCardCornerRadiusDp` in the theme instead.
+- Show Checkout+ when the quote is not accepted. The holder's `price` is null unless `status == "accepted"` and not loading, and the cards hide a quote that is not accepted (the cart card shows a spinner while loading with no quote yet).
+
+## 9. Screenshots
+
+The example module has Paparazzi golden images for the bag, checkout, review and button states (`example/src/test/java/com/seel/widget/example/torrid`). If you keep those tests, run the two tasks as separate commands:
+
+```
+./gradlew :example:verifyPaparazziDebug
+./gradlew :example:testDebugUnitTest
+```
+
+After an intended visual change, re-record the goldens with the Paparazzi record task and review the image diff.
