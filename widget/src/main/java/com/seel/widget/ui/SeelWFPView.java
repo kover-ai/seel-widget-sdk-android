@@ -132,9 +132,10 @@ public class SeelWFPView extends LinearLayout {
         refreshLayout();
     }
 
-    // Providers style this view itself (padding, background, alpha, a click listener), so whatever the
-    // previous provider set would otherwise carry over into the next one.
+    // Providers style this view itself (visibility, padding, background, alpha, a click listener), so whatever
+    // the previous provider set would otherwise carry over into the next one.
     private void resetContainer() {
+        setVisibility(VISIBLE);
         setPadding(0, 0, 0, 0);
         setBackground(null);
         setAlpha(1f);

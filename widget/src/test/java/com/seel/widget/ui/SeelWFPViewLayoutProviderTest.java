@@ -271,6 +271,16 @@ public class SeelWFPViewLayoutProviderTest {
     }
 
     @Test
+    public void aCustomProviderThatIgnoresVisibilityIsShownAfterTheDefaultLayoutHidItsContainer() {
+        SeelWFPView view = new SeelWFPView(context);
+        assertEquals("the default layout hides the view until a quote arrives", View.GONE, view.getVisibility());
+
+        view.setLayoutProvider(new SpyWidgetProvider());
+
+        assertEquals(View.VISIBLE, view.getVisibility());
+    }
+
+    @Test
     public void viewWithoutAProviderKeepsTheFactoryLayout() {
         SeelWFPView withSpy = new SeelWFPView(context);
         SpyWidgetProvider spy = new SpyWidgetProvider();
