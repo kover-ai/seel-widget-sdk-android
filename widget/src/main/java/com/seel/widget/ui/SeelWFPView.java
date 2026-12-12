@@ -121,6 +121,8 @@ public class SeelWFPView extends LinearLayout {
 
     private void installLayoutProvider(WFPWidgetLayoutProvider provider) {
         removeAllViews();
+        // Skipped for the first layout so attributes a host set in XML still apply to it.
+        if (layoutProvider != null) resetContainer();
         layoutProvider = provider;
         layoutProvider.buildLayout(this, new WFPWidgetLayoutActions(
                 this::displayInfo,
@@ -128,6 +130,18 @@ public class SeelWFPView extends LinearLayout {
                 this::showDisabledTooltip
         ));
         refreshLayout();
+    }
+
+    // Providers style this view itself (padding, background, alpha, a click listener), so whatever the
+    // previous provider set would otherwise carry over into the next one.
+    private void resetContainer() {
+        setPadding(0, 0, 0, 0);
+        setBackground(null);
+        setAlpha(1f);
+        setClipToPadding(true);
+        // setOnClickListener marks the view clickable even for null, so clickable is cleared after it.
+        setOnClickListener(null);
+        setClickable(false);
     }
 
     private void refreshLayout() {
