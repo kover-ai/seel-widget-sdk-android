@@ -160,6 +160,13 @@ class TorridCheckoutCardLayoutTest {
     }
 
     @Test
+    fun hiddenForAnAcceptedQuoteWithoutAPrice() {
+        install(TorridCheckoutCardLayout.Mode.CHECKBOX)
+        host.load(TorridFixtures.QUOTE_JSON.replace("\"price\":1.98", "\"price\":null"))
+        assertEquals(View.GONE, view.visibility)
+    }
+
+    @Test
     fun cardDefaultsToNoDisclaimer() {
         assertFalse(TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX).defaults().showDisclaimer)
         assertTrue(TorridCartCardLayout().defaults().showDisclaimer)

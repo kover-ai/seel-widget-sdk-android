@@ -6,7 +6,6 @@ import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.os.bundleOf
 import com.seel.widget.core.FormatMoney
-import com.seel.widget.models.QuoteStatus
 import com.seel.widget.models.QuotesResponse
 import com.seel.widget.theme.SeelCheckoutPlusState
 import com.seel.widget.ui.SeelWFPView
@@ -39,8 +38,7 @@ class TorridBagState(val subtotal: Double = TorridFixtures.BAG_SUBTOTAL) {
 
     // A quote that is not accepted prices nothing, so every label drops it whatever optedIn was.
     val price: Double?
-        get() = quote?.takeIf { !isLoading && it.status == QuoteStatus.ACCEPTED.getValue() }
-            ?.price?.takeIf { it.isFinite() }
+        get() = quote?.takeIf { !isLoading && TorridCardParts.isUsable(it) }?.price
 
     val showsWorryFreeRow: Boolean get() = optedIn && !isMixedCart && price != null
 
@@ -77,7 +75,7 @@ fun SeelWFPView.mirrorInto(state: TorridBagState) =
         state.setQuote(quote)
         // The SDK also reports a forced false on a quote error, a rejected quote or a tap while loading. That is not
         // the shopper's choice; the holder's price already drops coverage without an accepted quote.
-        if (quote?.status == QuoteStatus.ACCEPTED.getValue()) state.setOptedIn(opted)
+        if (quote != null && TorridCardParts.isUsable(quote)) state.setOptedIn(opted)
         // The holder may refuse (mixed cart); the SDK has already flipped its own toggle and nothing recomposes.
         setToggleState(state.optedIn)
         // The info screen's opt-in assigns the SDK toggle after this callback returns, so re-assert once it has.

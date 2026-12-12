@@ -81,8 +81,12 @@ internal object TorridCardParts {
         return "$name for ${FormatMoney.formatMoney(quote.price, quote.currency, options)}"
     }
 
-    fun shouldShow(data: WFPWidgetLayoutData): Boolean =
-        data.quoteResponse?.let { it.status == QuoteStatus.ACCEPTED.getValue() } ?: data.isLoading
+    // The one rule for a quote worth showing and pricing, shared by the cards and TorridBagState.price so a card
+    // never shows a price the holder leaves out of the total.
+    fun isUsable(quote: QuotesResponse): Boolean =
+        quote.status == QuoteStatus.ACCEPTED.getValue() && quote.price?.isFinite() == true
+
+    fun shouldShow(data: WFPWidgetLayoutData): Boolean = data.quoteResponse?.let(::isUsable) ?: data.isLoading
 
     fun View.visibleIf(show: Boolean) {
         visibility = if (show) View.VISIBLE else View.GONE
