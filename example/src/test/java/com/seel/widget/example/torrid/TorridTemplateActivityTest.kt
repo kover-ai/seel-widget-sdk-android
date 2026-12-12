@@ -17,10 +17,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+// Its own Robolectric sandbox (a distinct instrumentation config): after this class launches the real activity, the
+// Compose rule tests sharing its sandbox never went idle (AppNotIdleException), whichever fix was in place.
+@Config(sdk = [34], instrumentedPackages = ["com.seel.widget.example.torrid.isolated"])
 class TorridTemplateActivityTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -44,14 +45,14 @@ class TorridTemplateActivityTest {
         ActivityScenario.launch(TorridTemplateActivity::class.java).use { scenario ->
             lateinit var before: TorridBagState
             scenario.onActivity { before = it.viewModel.state }
-            awaitFrames { before.quote != null }
+            awaitMain { before.quote != null }
             scenario.onActivity { it.window.decorView.textView(TorridCardParts.LEARN_MORE).performClick() }
             val optIn = infoScreenOptIn()
             assertNotNull("Learn more should have opened the info screen", optIn)
 
             scenario.recreate()
             optIn!!.onOptedInClicked()
-            awaitFrames { true }
+            shadowOf(Looper.getMainLooper()).idle()
 
             scenario.onActivity {
                 assertSame(before, it.viewModel.state)
@@ -78,17 +79,5 @@ class TorridTemplateActivityTest {
         val state = TorridTemplateViewModel(SavedStateHandle(mapOf(TorridTemplateViewModel.STATE_KEY to saved))).state
         assertEquals(99.5, state.subtotal, 0.0)
         assertTrue(state.optedIn)
-    }
-
-    // Compose recomposes on Choreographer frames, which only run when the paused main looper's clock moves. With
-    // idle() alone a later Compose test in the same JVM once never went idle.
-    private fun awaitFrames(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
-        do {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
-            Thread.sleep(5)
-        } while (!condition() && System.currentTimeMillis() < deadline)
-        check(condition()) { "condition not met" }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
     }
 }
