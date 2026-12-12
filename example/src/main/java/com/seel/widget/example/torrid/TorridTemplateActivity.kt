@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,9 +17,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import com.seel.widget.SeelWidgetSDK
 
 class TorridTemplateActivity : ComponentActivity() {
+
+    internal val viewModel: TorridTemplateViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // MainActivity configures the SDK; after process restore this activity can come back without it.
@@ -26,13 +32,26 @@ class TorridTemplateActivity : ComponentActivity() {
             finish()
             return
         }
-        setContent { TorridTemplateApp() }
+        setContent { TorridTemplateApp(viewModel.state) }
+    }
+}
+
+// The SDK's info screen keeps the callback of the card that opened it across a rotation, and that callback holds
+// this holder, so the holder must outlive the activity instead of being restored as a new instance.
+class TorridTemplateViewModel(handle: SavedStateHandle) : ViewModel() {
+    val state: TorridBagState = handle.get<Bundle>(STATE_KEY)?.let(::torridBagStateFrom) ?: TorridBagState()
+
+    init {
+        handle.setSavedStateProvider(STATE_KEY) { state.toBundle() }
+    }
+
+    companion object {
+        const val STATE_KEY = "torridBag"
     }
 }
 
 @Composable
-private fun TorridTemplateApp() {
-    val state = rememberSaveable(saver = TorridBagStateSaver) { TorridBagState() }
+internal fun TorridTemplateApp(state: TorridBagState) {
     val cart = remember { TorridCartCardLayout() }
     val checkbox = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }
     val review = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY) }

@@ -1,9 +1,10 @@
 package com.seel.widget.example.torrid
 
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.core.os.bundleOf
 import com.seel.widget.core.FormatMoney
 import com.seel.widget.models.QuoteStatus
 import com.seel.widget.models.QuotesResponse
@@ -92,8 +93,16 @@ fun SeelWFPView.bindTo(state: TorridBagState) {
     mirrorInto(state)
 }
 
-// Quote and loading are re-fetched after recreation, so only the shopper's choices are saved.
-val TorridBagStateSaver = Saver<TorridBagState, List<Boolean>>(
-    save = { listOf(it.optedIn, it.isMixedCart) },
-    restore = { saved -> TorridBagState().also { it.setMixedCart(saved[1]); it.setOptedIn(saved[0]) } },
-)
+// Quote and loading are re-fetched after process death, so only the cart and the shopper's choices are saved.
+fun TorridBagState.toBundle(): Bundle =
+    bundleOf(SUBTOTAL_KEY to subtotal, OPTED_IN_KEY to optedIn, MIXED_CART_KEY to isMixedCart)
+
+fun torridBagStateFrom(saved: Bundle): TorridBagState =
+    TorridBagState(saved.getDouble(SUBTOTAL_KEY, TorridFixtures.BAG_SUBTOTAL)).also {
+        it.setMixedCart(saved.getBoolean(MIXED_CART_KEY))
+        it.setOptedIn(saved.getBoolean(OPTED_IN_KEY))
+    }
+
+private const val SUBTOTAL_KEY = "subtotal"
+private const val OPTED_IN_KEY = "optedIn"
+private const val MIXED_CART_KEY = "mixedCart"
