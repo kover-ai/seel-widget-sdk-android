@@ -9,6 +9,10 @@
 - Add optional `seel-widget-sdk-compose` artifact: `SeelWFPWidget` composable over `SeelWFPView`. The shopper's choice is hoisted to the caller and survives rotation, coverage is reported separately, a quote is only refetched when its content or `refreshKey` changes
 - Dependencies: declare gson 2.13.1 directly as the floor; all dependencies stay plain version requirements so a host app's newer versions win. New `verifyPublishedDependencies` task (run by `check` and every publish task) fails on a strict pin or a gson floor below 2.13.1
 - Add unit tests for retry policy, key storage, callback thread, quote parsing and the Compose wrapper
+- **Behaviour change (all hosts):** `SeelWFPInfoActivity.onDestroy` keeps the static opt-in callbacks across rotation and clears them only when the activity is finishing, so an opt-in tapped after a rotation is no longer dropped
+- Add experimental layout injection: `SeelWFPView.setLayoutProvider` / `setInfoLayoutProvider` over `WFPWidgetLayoutProvider`, `WFPWidgetLayoutData`, `WFPWidgetLayoutActions`, `WFPWidgetDefaults` and `WFPInfoLayoutProvider`; `SeelWFPWidget` gains `layoutProvider` and `infoLayoutProvider` params, placed before `update` so `update` stays last and trailing lambdas compile
+- Add experimental Checkout+ components: `SeelTheme`, `SeelCheckoutPlusCopy`, `SeelCheckoutPlusState`, `SeelCheckoutPlusView` and Compose `SeelCheckoutPlus`. A hidden Checkout+ leaves no gap above Checkout
+- `SeelWFPView` resets its own visibility, padding, background, alpha, clipToPadding and click listener before installing a different layout provider, so state one provider set no longer leaks into the next (the first layout still keeps XML attributes)
 
 ## Version 1.1.0
 - Refine EBTH widget and info modal font weights, sizes, and formatting
