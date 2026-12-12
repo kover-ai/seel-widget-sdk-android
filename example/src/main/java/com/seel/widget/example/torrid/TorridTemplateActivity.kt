@@ -63,7 +63,7 @@ internal fun TorridTemplateApp(state: TorridBagState) {
             TorridCheckoutScreen(
                 state,
                 widget = { TorridCard(state, checkbox) },
-                reviewWidget = { TorridCard(state, review) },
+                reviewWidget = { TorridReviewCard(state, review) },
             )
         } else {
             TorridBagScreen(state, widget = { TorridCard(state, cart) }, onNavigate = { onCheckout = true })

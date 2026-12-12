@@ -112,6 +112,23 @@ class TorridScreensTest {
         assertEquals(1.98, state.price!!, 0.0)
     }
 
+    @Test
+    fun theCheckoutScreenRequestsOneQuoteAndRendersTheReviewCardFromTheHolder() {
+        val state = TorridBagState()
+        repeat(3) { quoteHost().enqueue(TorridFixtures.QUOTE_JSON) }
+        rule.setContent { TorridTemplateApp(state) }
+        awaitMain { state.quote != null }
+
+        rule.runOnIdle { checkoutPlus().getChildAt(1).performClick() }
+        rule.waitForIdle()
+        awaitMain { quoteHost().server.requestCount >= 2 }
+        rule.waitForIdle()
+
+        assertEquals(1, wfpViews().size)
+        assertEquals(2, quoteHost().server.requestCount)
+        assertEquals(2, rule.activity.window.decorView.texts().count { it == "Worry-Free Purchase® for \$1.98" })
+    }
+
     private var host: QuoteHost? = null
 
     private fun quoteHost() = host ?: QuoteHost(rule.activity.applicationContext).also { host = it }

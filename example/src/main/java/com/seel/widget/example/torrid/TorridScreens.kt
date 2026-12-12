@@ -88,14 +88,28 @@ fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifie
     )
 }
 
+// Read-only cards render the holder's quote instead of hosting a SeelWFPView: a second view would request its
+// own quote and both responses would race into the same holder.
+@Composable
+fun TorridReviewCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) =
+    ProviderCard(provider, state.quote, state.optedIn, modifier)
+
 // Previews and tests only: it feeds the provider through its public contract, so it never goes through setup
-// or the opt-in callback, which a real screen must.
+// or the opt-in callback, which an interactive card must.
 @Composable
 fun LayoutProviderPreview(
     provider: WFPWidgetLayoutProvider,
     quote: QuotesResponse = TorridFixtures.quote(),
     toggleOn: Boolean = false,
     modifier: Modifier = Modifier,
+) = ProviderCard(provider, quote, toggleOn, modifier)
+
+@Composable
+private fun ProviderCard(
+    provider: WFPWidgetLayoutProvider,
+    quote: QuotesResponse?,
+    toggleOn: Boolean,
+    modifier: Modifier,
 ) {
     AndroidView(
         factory = { context ->
