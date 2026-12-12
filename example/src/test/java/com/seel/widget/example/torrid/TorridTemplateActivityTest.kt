@@ -19,9 +19,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-// Its own Robolectric sandbox (a distinct instrumentation config): after this class launches the real activity, the
-// Compose rule tests sharing its sandbox never went idle (AppNotIdleException), whichever fix was in place.
-@Config(sdk = [34], instrumentedPackages = ["com.seel.widget.example.torrid.isolated"])
+@Config(sdk = [34])
 class TorridTemplateActivityTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -29,6 +27,9 @@ class TorridTemplateActivityTest {
 
     @After
     fun tearDown() {
+        // Holder writes outside composition queue Compose's apply dispatch on the main looper. Robolectric drops the
+        // queue between tests, and every later Compose test in this sandbox then never goes idle.
+        shadowOf(Looper.getMainLooper()).idle()
         host?.close()
         SeelWFPInfoActivity.setStaticCallbacks(null, null, null, null)
     }
