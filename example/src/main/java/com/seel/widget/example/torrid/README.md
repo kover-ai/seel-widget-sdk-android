@@ -136,7 +136,7 @@ SeelCheckoutPlus(
 
 One source of truth for opted-in. `TorridBagState` owns it:
 
-- The SDK card reports the shopper's tap through `setOptedInCallback`. `mirrorInto` always copies the quote into the holder, but copies opted-in only when the callback carries an accepted quote: the SDK also reports a forced `false` on a quote error, a rejected quote or a tap while loading, and that is not the shopper's choice. The holder's price is null without an accepted quote, so coverage drops from every label anyway and comes back with the next accepted quote.
+- The SDK card reports the shopper's tap through `setOptedInCallback`. `mirrorInto` always copies the quote into the holder, but copies opted-in only when the callback carries a usable quote (accepted, with a finite price; `TorridCardParts.isUsable`): the SDK also reports a forced `false` on a quote error, a rejected quote or a tap while loading, and that is not the shopper's choice. The holder's price is null without an accepted quote, so coverage drops from every label anyway and comes back with the next accepted quote.
 - `mirrorInto` then pushes the holder's answer back with `setToggleState` in case the holder refused (for example a mixed cart), and once more on the next main-thread turn, because the info screen's "Opt in" sets the SDK toggle after the callback returns.
 - The holder pushes to the card with `setToggleState(state.optedIn)` (done in the `update` block of `TorridCard`).
 - The SDK view starts opted in, so `bindTo` calls `setToggleState(state.optedIn)` before `setup`. Without that, the first quote would opt the shopper in.
@@ -166,7 +166,7 @@ Torrid owns: colours, fonts, corner radii, layout, spacing, icons, button copy t
 - Hardcode policy copy or figures ($6.00, 90 days, the eligibility sentence). The fixture contains them only as placeholders.
 - Keep a second opted-in flag next to `TorridBagState.optedIn`.
 - Call `SeelWFPView.setCornerRadius` while these layouts are in use. It replaces the card background and drops the fill and border; set the radius with `setCardCornerRadiusDp` in the theme instead.
-- Show Checkout+ when the quote is not accepted. The holder's `price` is null unless `status == "accepted"` and not loading, and the cards hide a quote that is not accepted (the cart card shows a spinner while loading with no quote yet).
+- Show Checkout+ when the quote is not usable. The holder's `price` is null unless the quote is accepted, has a finite price and is not loading, and the cards hide any other quote through the same `TorridCardParts.isUsable` rule (the cart card shows a spinner while loading with no quote yet). The checkout checkbox is disabled while a quote loads or when there is no usable one, because the SDK refuses an opt-in then.
 
 ## 9. Screenshots
 
