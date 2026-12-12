@@ -62,6 +62,27 @@ class TorridTemplateActivityTest {
     }
 
     @Test
+    fun aQuoteThatLandsLateOnTheCardReleasedByARotationDoesNotUndoTheNewCardsOptIn() {
+        host = QuoteHost(context).also { h ->
+            h.enqueue(TorridFixtures.QUOTE_JSON, delayMs = 1_500)
+            repeat(2) { h.enqueue(TorridFixtures.QUOTE_JSON) }
+        }
+        ActivityScenario.launch(TorridTemplateActivity::class.java).use { scenario ->
+            lateinit var state: TorridBagState
+            scenario.onActivity { state = it.viewModel.state }
+            awaitMain { host!!.server.requestCount == 1 }
+
+            scenario.recreate()
+            awaitMain { state.quote != null }
+            state.setOptedIn(true)
+            val lateArrives = System.currentTimeMillis() + 2_500
+            awaitMain(timeoutMs = 5_000) { System.currentTimeMillis() > lateArrives }
+
+            assertTrue(state.optedIn)
+        }
+    }
+
+    @Test
     fun theSavedBundleKeepsTheSubtotalAndTheShoppersChoices() {
         val restored = torridBagStateFrom(TorridBagState(99.5).also { it.setOptedIn(true) }.toBundle())
         assertEquals(99.5, restored.subtotal, 0.0)

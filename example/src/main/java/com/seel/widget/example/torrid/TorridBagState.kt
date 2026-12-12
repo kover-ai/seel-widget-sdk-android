@@ -70,8 +70,21 @@ class TorridBagState(val subtotal: Double = TorridFixtures.BAG_SUBTOTAL) {
         .build()
 }
 
-fun SeelWFPView.mirrorInto(state: TorridBagState) =
-    setOptedInCallback { opted, quote ->
+fun SeelWFPView.mirrorInto(state: TorridBagState) = setOptedInCallback(mirrorCallback(state))
+
+// For a card released by a rotation: the info screen it opened still reports the quote this card showed, while a
+// request that lands late carries a new response object and must not overwrite a choice made on the new card.
+// The holder's quote is this card's, since only one interactive card is on screen at a time.
+fun SeelWFPView.mirrorShownQuoteOnly(state: TorridBagState) {
+    val shown = state.quote
+    val mirror = mirrorCallback(state)
+    setOptedInCallback(
+        shown?.let { SeelWFPView.WFPOptedInCallback { opted, quote -> if (quote === shown) mirror.onOptedIn(opted, quote) } },
+    )
+}
+
+private fun SeelWFPView.mirrorCallback(state: TorridBagState) =
+    SeelWFPView.WFPOptedInCallback { opted, quote ->
         state.setQuote(quote)
         // The SDK also reports a forced false on a quote error, a rejected quote or a tap while loading. That is not
         // the shopper's choice; the holder's price already drops coverage without an accepted quote.

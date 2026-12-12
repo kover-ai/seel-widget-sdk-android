@@ -32,8 +32,8 @@ internal class QuoteHost(private val context: Context) {
         view.setOptedInCallback { opted, _ -> optedIn += opted }
     }
 
-    fun enqueue(quoteJson: String, code: Int = 200) {
-        server.enqueue(MockResponse().setResponseCode(code).setBody(quoteJson))
+    fun enqueue(quoteJson: String, code: Int = 200, delayMs: Long = 0) {
+        server.enqueue(MockResponse().setResponseCode(code).setBody(quoteJson).setBodyDelay(delayMs, TimeUnit.MILLISECONDS))
     }
 
     // A 4xx fails at once; a 5xx would be retried with backoff.

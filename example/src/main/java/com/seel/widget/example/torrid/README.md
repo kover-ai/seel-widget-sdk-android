@@ -11,7 +11,7 @@ Meant to copy into your app:
 | `TorridTheme.kt` | `TorridTheme.make()`: the Torrid `SeelTheme` and Checkout+ button copy. Also `TorridCardParts`, small view helpers both cards share. |
 | `TorridCartCardLayout.kt` | Bag card: header band, one row per benefit, "Learn more", "Powered by Seel". A `WFPWidgetLayoutProvider`. |
 | `TorridCheckoutCardLayout.kt` | Checkout card, `Mode.CHECKBOX` or `Mode.READ_ONLY`. A `WFPWidgetLayoutProvider`. |
-| `TorridBagState.kt` | `TorridBagState` holder (the one source of truth for opted-in), `SeelWFPView.bindTo` / `mirrorInto`, and `toBundle` / `torridBagStateFrom` for saved state. |
+| `TorridBagState.kt` | `TorridBagState` holder (the one source of truth for opted-in), `SeelWFPView.bindTo` / `mirrorInto` / `mirrorShownQuoteOnly`, and `toBundle` / `torridBagStateFrom` for saved state. |
 | `res/drawable/ic_torrid_*.xml` | `ic_torrid_returns`, `ic_torrid_extra_days`, `ic_torrid_shipping` (benefit icons) and `ic_torrid_checkmark` (checkbox tick). Vectors, tinted in code. |
 
 Reference only (shows how the pieces connect; replace with your real screens):
@@ -140,7 +140,7 @@ One source of truth for opted-in. `TorridBagState` owns it:
 - `mirrorInto` then pushes the holder's answer back with `setToggleState` in case the holder refused (for example a mixed cart), and once more on the next main-thread turn, because the info screen's "Opt in" sets the SDK toggle after the callback returns.
 - The holder pushes to the card with `setToggleState(state.optedIn)` (done in the `update` block of `TorridCard`).
 - The SDK view starts opted in, so `bindTo` calls `setToggleState(state.optedIn)` before `setup`. Without that, the first quote would opt the shopper in.
-- `TorridCard` clears the callback in `onRelease` when the card really leaves the screen, so a quote still in flight on it cannot write into the holder. It keeps the callback when the release comes from a configuration change (`isChangingConfigurations`), because the SDK's info screen is translucent: a rotation with it open recreates your activity underneath, and its "Opt in" still reaches the holder through that callback.
+- `TorridCard` clears the callback in `onRelease` when the card really leaves the screen, so a quote still in flight on it cannot write into the holder. When the release comes from a configuration change (`isChangingConfigurations`) it calls `mirrorShownQuoteOnly` instead, because the SDK's info screen is translucent: a rotation with it open recreates your activity underneath, and its "Opt in" still reaches the holder through the old card. That callback mirrors only a report carrying the quote the card showed (the info screen passes that same object), so a request that lands late on the old card, which carries a new response, cannot undo a choice made on the new card.
 - Only the checkbox card hosts a `SeelWFPView` on the checkout screen. The read-only review card (`TorridReviewCard`) draws the holder's quote and opted-in through the same layout provider, so there is one quote request and one writer.
 - `TorridTemplateViewModel` owns the holder, so the same instance survives rotation. That matters because the SDK's info screen keeps the opening card's callback across a rotation (and `TorridCard` does not clear it on a configuration change), and that callback writes into the holder it was bound to. For process death the ViewModel saves the subtotal and the shopper's choices through `SavedStateHandle` (`toBundle` / `torridBagStateFrom`). The quote is not saved; it is fetched again.
 

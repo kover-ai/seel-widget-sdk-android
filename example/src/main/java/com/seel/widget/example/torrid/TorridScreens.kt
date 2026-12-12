@@ -88,8 +88,11 @@ fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifie
         modifier = modifier.fillMaxWidth(),
         update = { it.setToggleState(state.optedIn) },
         // A request still in flight on a card that left the screen would otherwise write into the holder. A rotation
-        // keeps the callback: the info screen may be open over the activity and still opts in through this view.
-        onRelease = { if (it.context.activity()?.isChangingConfigurations != true) it.setOptedInCallback(null) },
+        // keeps only the info screen's path: it may be open over the activity and still opts in through this view.
+        onRelease = {
+            if (it.context.activity()?.isChangingConfigurations == true) it.mirrorShownQuoteOnly(state)
+            else it.setOptedInCallback(null)
+        },
     )
 }
 
