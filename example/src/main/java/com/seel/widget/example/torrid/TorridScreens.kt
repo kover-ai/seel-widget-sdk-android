@@ -83,6 +83,8 @@ fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifie
         },
         modifier = modifier.fillMaxWidth(),
         update = { it.setToggleState(state.optedIn) },
+        // A request still in flight on a card that left the screen would otherwise write into the holder.
+        onRelease = { it.setOptedInCallback(null) },
     )
 }
 

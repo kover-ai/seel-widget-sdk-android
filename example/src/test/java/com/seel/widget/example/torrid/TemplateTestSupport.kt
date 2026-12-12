@@ -21,7 +21,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.robolectric.Shadows.shadowOf
 
 internal class QuoteHost(private val context: Context) {
-    private val server = MockWebServer().apply { start() }
+    val server = MockWebServer().apply { start() }
     val view = SeelWFPView(context)
     val optedIn = mutableListOf<Boolean>()
 
@@ -95,3 +95,12 @@ internal fun View.layoutAt360dp() {
 }
 
 internal fun View.dpToPx(dp: Int) = dp * resources.displayMetrics.density
+
+internal fun awaitMain(timeoutMs: Long = 10_000, condition: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + timeoutMs
+    while (!condition() && System.currentTimeMillis() < deadline) {
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(10)
+    }
+    check(condition()) { "condition not met within ${timeoutMs}ms" }
+}

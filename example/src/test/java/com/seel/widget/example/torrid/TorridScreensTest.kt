@@ -4,11 +4,17 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.seel.widget.ui.SeelCheckoutPlusView
+import com.seel.widget.ui.SeelWFPView
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -99,4 +105,35 @@ class TorridScreensTest {
         restoration.emulateSavedInstanceStateRestore()
         rule.runOnIdle { assertTrue(state!!.optedIn) }
     }
+
+    @Test
+    fun aCardRemovedWhileItsQuoteIsInFlightDoesNotWriteIntoTheHolder() {
+        val state = shipOnly()
+        val server = quoteHost().server
+        var show by mutableStateOf(true)
+        rule.setContent {
+            val provider = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }
+            if (show) TorridCard(state, provider)
+        }
+        awaitMain { server.requestCount == 1 }
+        val released = wfpViews().single()
+
+        show = false
+        rule.waitForIdle()
+        quoteHost().enqueue(TorridFixtures.QUOTE_JSON.replace("1.98", "9.99"))
+        awaitMain { released.texts().any { it.endsWith("\$9.99") } }
+
+        assertEquals(1.98, state.price!!, 0.0)
+    }
+
+    private var host: QuoteHost? = null
+
+    private fun quoteHost() = host ?: QuoteHost(rule.activity.applicationContext).also { host = it }
+
+    @After
+    fun tearDown() {
+        host?.close()
+    }
+
+    private fun wfpViews() = rule.activity.window.decorView.all<SeelWFPView>()
 }
