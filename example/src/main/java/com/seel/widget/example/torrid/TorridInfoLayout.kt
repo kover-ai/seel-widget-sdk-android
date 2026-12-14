@@ -196,9 +196,15 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
             setPadding(dp(context, 20), 0, dp(context, 20), 0)
             addView(link("Privacy Policy", actions.onPrivacyPolicy))
             addView(link("Terms of Service", actions.onTerms), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 12) })
-            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            // Shrinks first on a narrow phone so a legal link is never clipped.
-            addView(TorridCardParts.poweredBy(context, theme, 11f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8) })
+            // Weighted so it is the one that shrinks on a narrow phone, and a legal link is never clipped.
+            addView(
+                TorridCardParts.poweredBy(context, theme, 11f).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(context, 8) },
+            )
         }
         val divider = View(context).apply { setBackgroundColor(theme.cardBorder) }
         return LinearLayout(context).apply {
@@ -211,7 +217,7 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
     private class MaxHeightScrollView(context: Context) : ScrollView(context) {
         var maxHeight = Int.MAX_VALUE
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight.coerceAtLeast(0), MeasureSpec.AT_MOST))
         }
     }
 
@@ -229,11 +235,13 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val cap = minOf(maxHeight, MeasureSpec.getSize(heightMeasureSpec))
+            val offered = MeasureSpec.getSize(heightMeasureSpec)
+            // An unspecified height reports size 0, which would collapse the card.
+            val cap = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) maxHeight else minOf(maxHeight, offered)
             val unbounded = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             header?.measure(widthMeasureSpec, unbounded)
             footer?.measure(widthMeasureSpec, unbounded)
-            body?.maxHeight = cap - (header?.measuredHeight ?: 0) - (footer?.measuredHeight ?: 0)
+            body?.maxHeight = (cap - (header?.measuredHeight ?: 0) - (footer?.measuredHeight ?: 0)).coerceAtLeast(0)
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST))
         }
     }
