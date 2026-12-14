@@ -28,19 +28,19 @@ public final class SeelHostRequest {
         return operation;
     }
 
-    /** The Seel path with no host and path params filled, e.g. {@code /v1/ecommerce/quotes}. */
+    /** Host-less so the backend picks the Seel host for its environment. */
     @NonNull
     public String getPath() {
         return path;
     }
 
-    /** The JSON body, to be POSTed to Seel unchanged. */
+    /** Forward unchanged: Seel validates this exact body. */
     @NonNull
     public String getBody() {
         return body;
     }
 
-    /** The value to send as {@code X-Seel-Api-Version}. */
+    /** Forward as {@code X-Seel-Api-Version} so Seel answers in the shape this SDK parses. */
     @NonNull
     public String getApiVersion() {
         return apiVersion;

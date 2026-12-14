@@ -2,7 +2,6 @@ package com.seel.widget.core;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -18,7 +17,6 @@ import com.seel.widget.models.QuotesRequest;
 import com.seel.widget.models.QuotesResponse;
 import com.seel.widget.network.NetworkError;
 import com.seel.widget.network.SeelApiClient;
-import com.seel.widget.network.SeelHostCallback;
 import com.seel.widget.network.SeelHostOperation;
 import com.seel.widget.network.SeelHostProvider;
 import com.seel.widget.network.SeelHostRequest;
@@ -182,13 +180,7 @@ public class SeelHostProviderConfigureTest {
             new SeelHostRequest(SeelHostOperation.EVENT, null, "{}", "v1");
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
-            // path is required
         }
-        SeelHostCallback cb = new SeelHostCallback() {
-            @Override public void onResponse(int statusCode, String body) { }
-            @Override public void onFailure(Throwable error) { }
-        };
-        assertNotNull(cb);
     }
 
     @Test

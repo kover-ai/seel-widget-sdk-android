@@ -98,14 +98,7 @@ public class SeelClient {
         configure(context, apiKey, SeelEnvironment.PRODUCTION, null);
     }
     
-    /**
-     * Configure SeelClient to send every Seel call through the host's backend. Clears any stored
-     * API key; the last configure call wins.
-     * @param context Application context
-     * @param hostProvider the host's forwarder to Seel
-     * @param environment Environment (optional, defaults to production); drives debug logging only
-     * @throws IllegalArgumentException if context or hostProvider is null
-     */
+    /** Clears any stored API key: the last configure call wins. Environment only drives debug logging here. */
     public void configure(@NonNull Context context, @NonNull SeelHostProvider hostProvider,
                           @Nullable SeelEnvironment environment) {
         if (context == null) {
@@ -127,10 +120,6 @@ public class SeelClient {
         saveConfiguration();
     }
 
-    /**
-     * Get the host provider
-     * @return provider or null when configured with an API key or not configured
-     */
     @Nullable
     public SeelHostProvider getHostProvider() {
         return hostProvider;

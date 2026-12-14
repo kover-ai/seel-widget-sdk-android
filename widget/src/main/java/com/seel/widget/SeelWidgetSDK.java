@@ -66,21 +66,10 @@ public class SeelWidgetSDK {
         seelClient.configure(context, apiKey);
     }
 
-    /**
-     * Configure SDK to send Seel calls through the host's backend, which holds the API key
-     * @param context Application context
-     * @param hostProvider the host's forwarder to Seel
-     * @param environment Environment (optional, defaults to production)
-     */
     public void configure(Context context, SeelHostProvider hostProvider, SeelEnvironment environment) {
         seelClient.configure(context, hostProvider, environment);
     }
 
-    /**
-     * Configure SDK with a host provider (production environment)
-     * @param context Application context
-     * @param hostProvider the host's forwarder to Seel
-     */
     public void configure(Context context, SeelHostProvider hostProvider) {
         seelClient.configure(context, hostProvider, SeelEnvironment.PRODUCTION);
     }
