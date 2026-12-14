@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
 
     private static final String TAG = "SeelWidgetExample";
     private static final String TYPE = "ebth-wfp";
+    private static final boolean USE_FAKE_PROVIDER = true;
 
     private SeelWFPView seelWFPView;
     private SeelPDPBannerView pdpBannerView;
@@ -67,7 +68,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SeelWidgetSDK.getInstance().configure(this, TestDataHelper.apiKey, SeelEnvironment.DEVELOPMENT);
+        if (USE_FAKE_PROVIDER) {
+            SeelWidgetSDK.getInstance().configure(this, new FakeHostProvider(), SeelEnvironment.DEVELOPMENT);
+        } else {
+            SeelWidgetSDK.getInstance().configure(this, TestDataHelper.apiKey, SeelEnvironment.DEVELOPMENT);
+        }
         SeelWFPView.optedValidTime = optedValidTime() * 60;
 
         if ("ebth-wfp".equals(TYPE)) {
