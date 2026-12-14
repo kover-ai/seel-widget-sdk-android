@@ -34,7 +34,6 @@ public class FakeHostProvider implements SeelHostProvider {
                 callback.onResponse(200, QUOTE_JSON);
                 break;
             case EVENT:
-                // An empty {} would not satisfy the events parser; the request JSON carries the same field names.
                 callback.onResponse(200, request.getBody());
                 break;
             default:

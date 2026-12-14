@@ -397,11 +397,17 @@ public class MySeelProvider implements SeelHostProvider {
                     callback.onFailure(e);
                 }
 
-                @Override public void onResponse(Call call, Response response) throws IOException {
+                @Override public void onResponse(Call call, Response response) {
+                    String text;
                     try (ResponseBody body = response.body()) {
-                        // Seel's status and body exactly as your backend relayed them.
-                        callback.onResponse(response.code(), body == null ? null : body.string());
+                        text = body == null ? null : body.string();
+                    } catch (IOException e) {
+                        // OkHttp drops exceptions thrown from onResponse, so a failed body read must still answer the SDK.
+                        callback.onFailure(e);
+                        return;
                     }
+                    // Seel's status and body exactly as your backend relayed them.
+                    callback.onResponse(response.code(), text);
                 }
             });
         } catch (Exception e) {
