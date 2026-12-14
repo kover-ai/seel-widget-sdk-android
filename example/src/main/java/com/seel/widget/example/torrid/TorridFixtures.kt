@@ -19,12 +19,16 @@ object TorridFixtures {
     // Torrid's eligibility rule, so it is host copy rather than SDK copy.
     fun mixedCartReason(productName: String) = "$productName is only available when all items ship to your home."
 
+    // The test API rejects a request without is_default_on or per-line allocated_discounts; keep this in step with the iOS fixture.
     fun request(): QuotesRequest = Gson().fromJson(
         """
         {"type":"seel-wfp","cart_id":"torrid-demo-cart","session_id":"torrid-demo-cart","merchant_id":"20251219208123118426",
-         "device_id":"1737534673","device_category":"mobile","device_platform":"android",
-         "line_items":[{"line_item_id":"1","product_id":"p1","variant_id":"v1","product_title":"Demo dress","price":211.87,
-           "quantity":1,"currency":"USD","requires_shipping":true,"final_price":"211.87"}],
+         "device_id":"1737534673","device_category":"mobile","device_platform":"android","is_default_on":false,
+         "line_items":[{"line_item_id":"1","product_id":"p1","variant_id":"v1","product_title":"Demo dress",
+           "variant_title":"Demo dress","price":211.87,"quantity":1,"currency":"USD","sales_tax":0,
+           "requires_shipping":true,"final_price":"211.87","is_final_sale":false,"allocated_discounts":0,
+           "condition":"new","category_1":"Apparel","category_2":"Dresses","image_urls":[],
+           "shipping_origin":{"country":"US"}}],
          "shipping_address":{"address_1":"7 Buswell Street","city":"Boston","state":"MA","zipcode":"02215","country":"US"},
          "customer":{"customer_id":"1111","first_name":"name","last_name":"name","email":"demo@example.com"}}
         """.trimIndent(),
