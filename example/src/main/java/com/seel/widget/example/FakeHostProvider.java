@@ -26,7 +26,7 @@ public class FakeHostProvider implements SeelHostProvider {
             + "\"privacy_policy_url\":\"https://example.com/privacy\""
             + "}}";
 
-    // The contract allows answering inline: the SDK moves the answer to the main thread itself.
+    // SeelHostCallback may be answered on any thread, even inside send: the SDK hops to main itself.
     @Override
     public void send(@NonNull SeelHostRequest request, @NonNull SeelHostCallback callback) {
         switch (request.getOperation()) {
