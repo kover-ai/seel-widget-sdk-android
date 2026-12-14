@@ -198,7 +198,8 @@ SeelWidgetSDK.getInstance().createEvents(event, new SeelApiCallback<EventsRespon
 
 | Method | Description |
 |--------|-------------|
-| `configure(Context, String apiKey, SeelEnvironment)` | Initialize SDK |
+| `configure(Context, SeelHostProvider, SeelEnvironment)` | Initialize SDK with a host provider (recommended, see Server-side provider) |
+| `configure(Context, String apiKey, SeelEnvironment)` | Deprecated: initialize SDK with the API key in the app |
 | `getApiKey()` | Get current API key |
 | `getEnvironment()` | Get current environment |
 | `isConfigured()` | Check if SDK is configured |
@@ -439,6 +440,8 @@ What the SDK does with the answer:
 - User configs: retried like quotes. Any 2xx counts as success.
 - An exception thrown from `send`, or an answer that never arrives, is handled like a network failure in key mode.
 
+In provider mode `environment` does not pick the Seel host; your backend does. Point test builds at a backend that uses the Seel test hosts.
+
 ### 2. Backend: forward to Seel
 
 Your endpoint receives `{ operation, path, body, apiVersion }` (`body` is the JSON text to forward) and must:
@@ -451,6 +454,8 @@ Your endpoint receives `{ operation, path, body, apiVersion }` (`body` is the JS
    - `Accept: application/json`
    - `X-Seel-Api-Key: <your key, read from server secrets>`
    - `X-Seel-Api-Version: <apiVersion from the request>`
+
+   For `user_config`, first check that the user id in the path belongs to the signed-in session, or any caller could change another user's opt-out.
 5. Return Seel's HTTP status and body unchanged.
 6. Do not retry and do not reshape the response; the SDK treats the status and body exactly as it would from Seel directly.
 
