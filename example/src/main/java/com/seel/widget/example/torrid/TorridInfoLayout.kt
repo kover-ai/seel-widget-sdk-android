@@ -184,7 +184,7 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
 
     private fun footer(context: Context, actions: WFPInfoLayoutActions): View {
         val link = { label: String, onTap: Runnable ->
-            TorridCardParts.textView(context, 14f, Typeface.DEFAULT, theme.link).apply {
+            TorridCardParts.textView(context, 13f, Typeface.DEFAULT, theme.link).apply {
                 text = TorridCardParts.underlined(label, theme.link)
                 gravity = Gravity.CENTER_VERTICAL
                 minHeight = dp(context, 48)
@@ -198,7 +198,7 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
             addView(link("Terms of Service", actions.onTerms), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 12) })
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             // Shrinks first on a narrow phone so a legal link is never clipped.
-            addView(TorridCardParts.poweredBy(context, theme, 12f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8) })
+            addView(TorridCardParts.poweredBy(context, theme, 11f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8) })
         }
         val divider = View(context).apply { setBackgroundColor(theme.cardBorder) }
         return LinearLayout(context).apply {
