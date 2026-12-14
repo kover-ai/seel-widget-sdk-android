@@ -195,9 +195,10 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(context, 20), 0, dp(context, 20), 0)
             addView(link("Privacy Policy", actions.onPrivacyPolicy))
-            addView(link("Terms of Service", actions.onTerms), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 20) })
+            addView(link("Terms of Service", actions.onTerms), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 12) })
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(TorridCardParts.poweredBy(context, theme, 12f))
+            // Shrinks first on a narrow phone so a legal link is never clipped.
+            addView(TorridCardParts.poweredBy(context, theme, 12f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8) })
         }
         val divider = View(context).apply { setBackgroundColor(theme.cardBorder) }
         return LinearLayout(context).apply {
