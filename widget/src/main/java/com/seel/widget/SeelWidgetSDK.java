@@ -11,6 +11,7 @@ import com.seel.widget.models.EventsRequest;
 import com.seel.widget.models.EventsResponse;
 import com.seel.widget.network.NetworkError;
 import com.seel.widget.network.SeelApiClient;
+import com.seel.widget.network.SeelHostProvider;
 
 /**
  * SeelWidget SDK Main Class
@@ -45,7 +46,10 @@ public class SeelWidgetSDK {
      * @param context Application context
      * @param apiKey API key
      * @param environment Environment (optional, defaults to production)
+     * @deprecated Ship the Seel API key on your server instead of in the app: use
+     * {@link #configure(Context, SeelHostProvider, SeelEnvironment)}.
      */
+    @Deprecated
     public void configure(Context context, String apiKey, SeelEnvironment environment) {
         seelClient.configure(context, apiKey, environment, null);
     }
@@ -54,9 +58,31 @@ public class SeelWidgetSDK {
      * Configure SDK (using default production environment)
      * @param context Application context
      * @param apiKey API key
+     * @deprecated Ship the Seel API key on your server instead of in the app: use
+     * {@link #configure(Context, SeelHostProvider)}.
      */
+    @Deprecated
     public void configure(Context context, String apiKey) {
         seelClient.configure(context, apiKey);
+    }
+
+    /**
+     * Configure SDK to send Seel calls through the host's backend, which holds the API key
+     * @param context Application context
+     * @param hostProvider the host's forwarder to Seel
+     * @param environment Environment (optional, defaults to production)
+     */
+    public void configure(Context context, SeelHostProvider hostProvider, SeelEnvironment environment) {
+        seelClient.configure(context, hostProvider, environment);
+    }
+
+    /**
+     * Configure SDK with a host provider (production environment)
+     * @param context Application context
+     * @param hostProvider the host's forwarder to Seel
+     */
+    public void configure(Context context, SeelHostProvider hostProvider) {
+        seelClient.configure(context, hostProvider, SeelEnvironment.PRODUCTION);
     }
     
     /**
