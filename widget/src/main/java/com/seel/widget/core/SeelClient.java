@@ -25,7 +25,8 @@ public class SeelClient {
     private static final ReentrantLock lock = new ReentrantLock();
     
     private String apiKey;
-    private SeelHostProvider hostProvider;
+    // getQuotes may run off main right after a configure on main; volatile so it never falls back to key mode.
+    private volatile SeelHostProvider hostProvider;
     private SeelEnvironment environment;
     private String baseURL;
     private Context context;
