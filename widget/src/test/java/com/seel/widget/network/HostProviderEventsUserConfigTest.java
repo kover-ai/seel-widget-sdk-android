@@ -255,6 +255,26 @@ public class HostProviderEventsUserConfigTest {
     }
 
     @Test
+    public void voidResponseTypeTreatsAny2xxAsSuccessWithoutParsing() {
+        String[][] answers = {{"200", "<html>junk"}, {"200", ""}, {"204", ""}, {"404", "{}"}};
+        String[] expected = {"success", "success", "success", "error:SERVER_ERROR"};
+        for (int i = 0; i < answers.length; i++) {
+            provider.clear();
+            List<String> outcomes = new ArrayList<>();
+            HostProviderCall.start(provider,
+                    new SeelHostRequest(SeelHostOperation.USER_CONFIG, "/v1/ecommerce/user-configs/u1", "{}", Constants.VERSION),
+                    Void.class, 1, new SeelApiClient.SeelApiCallback<Void>() {
+                        @Override public void onSuccess(Void response) { outcomes.add("success"); }
+                        @Override public void onError(NetworkError error, String message) { outcomes.add("error:" + error); }
+                    });
+            idle(0);
+            provider.get(0).callback.onResponse(Integer.parseInt(answers[i][0]), answers[i][1]);
+            idle(0);
+            assertEquals(answers[i][0] + " " + answers[i][1], Collections.singletonList(expected[i]), outcomes);
+        }
+    }
+
+    @Test
     public void userConfigClientErrorIsNotRetried() {
         SeelApiClient.getInstance(context).postUserConfig("u1", new UserConfigRequest("m_1", true));
         idle(0);
