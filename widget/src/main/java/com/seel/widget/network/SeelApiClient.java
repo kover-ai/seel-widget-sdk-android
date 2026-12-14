@@ -342,6 +342,12 @@ public class SeelApiClient {
         }
 
         if (provider != null) {
+            // Retrofit rejects these @Path values, and unreserved encoding would leave a traversal segment.
+            if (".".equals(userID) || "..".equals(userID)) {
+                SeelLogger.debug(TAG, "postUserConfig skipped => invalid user id");
+                postError(IGNORE_RESULT, NetworkError.NETWORK_ERROR, "Network request failed");
+                return;
+            }
             String json = serialiseOrFail(request, IGNORE_RESULT);
             if (json == null) return;
             SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.USER_CONFIG,
