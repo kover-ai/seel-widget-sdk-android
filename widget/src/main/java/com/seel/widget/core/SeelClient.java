@@ -7,6 +7,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.seel.widget.network.SeelHostProvider;
+
 
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -23,6 +25,7 @@ public class SeelClient {
     private static final ReentrantLock lock = new ReentrantLock();
     
     private String apiKey;
+    private SeelHostProvider hostProvider;
     private SeelEnvironment environment;
     private String baseURL;
     private Context context;
@@ -56,7 +59,10 @@ public class SeelClient {
      * @param environment Environment (optional, defaults to production)
      * @param baseURL Custom base URL (optional)
      * @throws IllegalArgumentException if context or apiKey is null/empty
+     * @deprecated Ship the Seel API key on your server instead of in the app: use
+     * {@link #configure(Context, SeelHostProvider, SeelEnvironment)}.
      */
+    @Deprecated
     public void configure(@NonNull Context context, @NonNull String apiKey, 
                          @Nullable SeelEnvironment environment, @Nullable String baseURL) {
         if (context == null) {
@@ -67,6 +73,7 @@ public class SeelClient {
         }
         this.context = context.getApplicationContext();
         this.apiKey = apiKey.trim();
+        this.hostProvider = null;
         this.environment = environment != null ? environment : SeelEnvironment.PRODUCTION;
         this.baseURL = baseURL;
         this.isConfigured = true;
@@ -83,11 +90,41 @@ public class SeelClient {
      * @param context Application context
      * @param apiKey API key
      * @throws IllegalArgumentException if context or apiKey is null/empty
+     * @deprecated Ship the Seel API key on your server instead of in the app: use
+     * {@link #configure(Context, SeelHostProvider, SeelEnvironment)}.
      */
+    @Deprecated
     public void configure(@NonNull Context context, @NonNull String apiKey) {
         configure(context, apiKey, SeelEnvironment.PRODUCTION, null);
     }
     
+    /** Clears any stored API key: the last configure call wins. Environment only drives debug logging here. */
+    public void configure(@NonNull Context context, @NonNull SeelHostProvider hostProvider,
+                          @Nullable SeelEnvironment environment) {
+        if (context == null) {
+            throw new IllegalArgumentException(Constants.ERROR_CONTEXT_NULL);
+        }
+        if (hostProvider == null) {
+            throw new IllegalArgumentException(Constants.ERROR_HOST_PROVIDER_NULL);
+        }
+        this.context = context.getApplicationContext();
+        this.hostProvider = hostProvider;
+        this.apiKey = null;
+        this.environment = environment != null ? environment : SeelEnvironment.PRODUCTION;
+        this.baseURL = null;
+        this.isConfigured = true;
+
+        SeelLogger.setDebugEnabled(this.environment == SeelEnvironment.DEVELOPMENT);
+        SeelLogger.info(TAG, "SeelClient configured with host provider for environment: %s", this.environment);
+
+        saveConfiguration();
+    }
+
+    @Nullable
+    public SeelHostProvider getHostProvider() {
+        return hostProvider;
+    }
+
     /**
      * Get current API Key
      * @return API key or null if not configured
@@ -154,7 +191,8 @@ public class SeelClient {
      * @return true if properly configured
      */
     public boolean isConfigured() {
-        return isConfigured && apiKey != null && !apiKey.trim().isEmpty() && context != null;
+        return isConfigured && context != null
+                && (hostProvider != null || (apiKey != null && !apiKey.trim().isEmpty()));
     }
     
     /**
@@ -240,6 +278,7 @@ public class SeelClient {
      */
     public void reset() {
         this.apiKey = null;
+        this.hostProvider = null;
         this.environment = SeelEnvironment.PRODUCTION;
         this.baseURL = null;
         this.isConfigured = false;
