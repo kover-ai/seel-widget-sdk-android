@@ -42,6 +42,15 @@ public class SeelApiClient {
     private static volatile SeelApiClient instance;
     private static final ReentrantLock lock = new ReentrantLock();
     private static final String QUOTES_PATH = "/v1/ecommerce/quotes";
+    private static final String EVENTS_PATH = "/v1/ecommerce/events";
+    private static final String USER_CONFIG_PATH_PREFIX = "/v1/ecommerce/user-configs/";
+    private static final SeelApiCallback<Void> IGNORE_RESULT = new SeelApiCallback<Void>() {
+        @Override
+        public void onSuccess(Void response) {}
+
+        @Override
+        public void onError(NetworkError error, String message) {}
+    };
     
     private SeelApiService apiService;
     private SeelApiService logApiService;
@@ -253,7 +262,8 @@ public class SeelApiClient {
      * @param callback API callback
      */
     public void createEvents(@NonNull EventsRequest eventsRequest, @NonNull SeelApiCallback<EventsResponse> callback) {
-        if (!isInitialized) {
+        SeelHostProvider provider = SeelClient.getInstance().getHostProvider();
+        if (provider == null && !isInitialized) {
             Log.e(TAG, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             return;
@@ -277,7 +287,15 @@ public class SeelApiClient {
         }
 
         SeelLogger.debug(TAG, "Creating events");
-        
+
+        if (provider != null) {
+            SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.EVENT, EVENTS_PATH,
+                    HostProviderCall.toJson(eventsRequest), Constants.VERSION);
+            // Events never retry: key-mode events have no app-level retry either.
+            HostProviderCall.start(provider, hostRequest, EventsResponse.class, 1, callback);
+            return;
+        }
+
         Call<EventsResponse> call = logApiService.createEvents(eventsRequest);
         call.enqueue(new Callback<EventsResponse>() {
             @Override
@@ -313,8 +331,17 @@ public class SeelApiClient {
      * @param request  UserConfigRequest body
      */
     public void postUserConfig(@NonNull String userID, @NonNull UserConfigRequest request) {
-        if (!isInitialized || !SeelClient.getInstance().isConfigured()) {
+        SeelHostProvider provider = SeelClient.getInstance().getHostProvider();
+        if ((provider == null && !isInitialized) || !SeelClient.getInstance().isConfigured()) {
             SeelLogger.debug(TAG, "postUserConfig skipped => client not ready");
+            return;
+        }
+
+        if (provider != null) {
+            SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.USER_CONFIG,
+                    USER_CONFIG_PATH_PREFIX + encodePathSegment(userID), HostProviderCall.toJson(request),
+                    Constants.VERSION);
+            HostProviderCall.start(provider, hostRequest, Void.class, Constants.MAX_RETRY_ATTEMPTS, IGNORE_RESULT);
             return;
         }
 
@@ -343,6 +370,24 @@ public class SeelApiClient {
                 }
             }
         });
+    }
+
+    // URLEncoder would turn a space into '+', which a path segment reads literally.
+    @VisibleForTesting
+    static String encodePathSegment(String value) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : value.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+            int c = b & 0xFF;
+            boolean unreserved = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                    || c == '-' || c == '.' || c == '_' || c == '~';
+            if (unreserved) {
+                out.append((char) c);
+            } else {
+                out.append('%').append(Character.toUpperCase(Character.forDigit(c >> 4, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(c & 0xF, 16)));
+            }
+        }
+        return out.toString();
     }
 
     private static <T> void postError(SeelApiCallback<T> callback, NetworkError error, String message) {

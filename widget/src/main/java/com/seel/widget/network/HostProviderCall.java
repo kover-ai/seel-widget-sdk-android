@@ -106,6 +106,11 @@ final class HostProviderCall<T> {
             finish(null, NetworkError.SERVER_ERROR, "Server error: " + statusCode);
             return;
         }
+        // Key-mode user configs read a raw ResponseBody, so any 2xx counts and the body is never parsed.
+        if (responseType == Void.class) {
+            finish(null, null, null);
+            return;
+        }
         // Retrofit hands 204 and 205 back with a null body without running the converter.
         if (statusCode == 204 || statusCode == 205) {
             finish(null, NetworkError.SERVER_ERROR, "Server error: " + statusCode);
