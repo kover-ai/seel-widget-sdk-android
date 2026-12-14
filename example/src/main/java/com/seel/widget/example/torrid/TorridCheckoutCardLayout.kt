@@ -68,14 +68,19 @@ class TorridCheckoutCardLayout(
         }
 
         // One inset for both modes so the checkout and review cards line up with each other and with Figma.
-        val root = LinearLayout(ctx).apply { setPadding(dp(ctx, INSET_DP), dp(ctx, INSET_DP), dp(ctx, INSET_DP), dp(ctx, 6)) }
+        // The checkbox view owns the card inset on its side, so its 48dp touch area stays inside the card bounds.
+        val root = LinearLayout(ctx).apply { setPadding(0, 0, dp(ctx, INSET_DP), dp(ctx, 6)) }
+        text.setPadding(if (mode == Mode.CHECKBOX) 0 else dp(ctx, INSET_DP), dp(ctx, INSET_DP), 0, 0)
         checkbox = CheckBox(ctx).apply {
-            minimumWidth = dp(ctx, 48)
-            minimumHeight = dp(ctx, 48)
+            minimumWidth = dp(ctx, TOUCH_SIZE_DP)
+            minimumHeight = dp(ctx, TOUCH_SIZE_DP)
             // CompoundButton always draws its button at the view's left edge, so the inset inside the drawable is what
             // keeps the 48dp touch target around the 20dp box.
-            val pad = dp(ctx, TOUCH_PAD_DP)
-            buttonDrawable = InsetDrawable(checkboxDrawable(), pad, pad, pad, pad)
+            val lead = dp(ctx, INSET_DP)
+            val trail = dp(ctx, TOUCH_SIZE_DP - BOX_DP - INSET_DP)
+            buttonDrawable = InsetDrawable(checkboxDrawable(), lead, lead, trail, trail)
+            // The text column overlaps the trailing inset to land GAP_DP from the box; this keeps taps there on the box.
+            translationZ = 1f
             // CheckBox flips itself on click; the SDK's answer, not the tap, decides the final state.
             setOnClickListener {
                 isChecked = isOn
@@ -84,16 +89,10 @@ class TorridCheckoutCardLayout(
             }
         }
         if (mode == Mode.CHECKBOX) {
-            // Negative margins cancel the touch padding so the visible box sits on the card inset, top-aligned with
-            // the title and GAP_DP from the text.
-            root.addView(checkbox, LinearLayout.LayoutParams(-2, -2).apply {
-                marginStart = -dp(ctx, TOUCH_PAD_DP)
-                marginEnd = dp(ctx, GAP_DP - TOUCH_PAD_DP)
-                topMargin = -dp(ctx, TOUCH_PAD_DP)
-                bottomMargin = -dp(ctx, TOUCH_PAD_DP)
-            })
+            root.addView(checkbox, LinearLayout.LayoutParams(-2, -2))
         }
-        root.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
+        val overlap = dp(ctx, TOUCH_SIZE_DP - BOX_DP - INSET_DP - GAP_DP)
+        root.addView(text, LinearLayout.LayoutParams(0, -2, 1f).apply { if (mode == Mode.CHECKBOX) marginStart = -overlap })
         container.addView(root, ViewGroup.LayoutParams(-1, -2))
     }
 
@@ -144,7 +143,7 @@ class TorridCheckoutCardLayout(
         const val BOX_DP = 20
         const val INSET_DP = 12
         const val GAP_DP = 10
-        const val TOUCH_PAD_DP = 14
+        const val TOUCH_SIZE_DP = 48
         const val CAPTION_SP = 9f
         // Keeps "Learn more" as one unit at the end of the description instead of splitting across two lines.
         const val NBSP = "\u00a0"

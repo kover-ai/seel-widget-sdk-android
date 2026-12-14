@@ -59,6 +59,7 @@ class TorridCheckoutCardLayoutTest {
         val box = checkbox()
         assertTrue("width ${box.width}", box.width >= view.dpToPx(48))
         assertTrue("height ${box.height}", box.height >= view.dpToPx(48))
+        assertTrue("a touch area outside the card is clipped and cannot be tapped", box.left >= 0 && box.top >= 0)
     }
 
     @Test
@@ -149,7 +150,7 @@ class TorridCheckoutCardLayoutTest {
         install(TorridCheckoutCardLayout.Mode.CHECKBOX)
         host.load(TorridFixtures.QUOTE_JSON)
         val coverage = "Covers shipping mishaps (lost, stolen, and damaged packages), free returns, and extended return windows."
-        assertTrue(view.texts().contains("$coverage Learn\u00a0more"))
+        assertTrue(view.texts().contains("$coverage $LEARN_MORE_NBSP"))
         assertTrue(view.texts().contains("Powered by Seel"))
     }
 

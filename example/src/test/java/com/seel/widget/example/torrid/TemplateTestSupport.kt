@@ -105,5 +105,4 @@ internal fun awaitMain(timeoutMs: Long = 10_000, condition: () -> Boolean) {
     check(condition()) { "condition not met within ${timeoutMs}ms" }
 }
 
-// The card joins the two words with a no-break space so they wrap as one unit.
 internal const val LEARN_MORE_NBSP = "Learn\u00a0more"
