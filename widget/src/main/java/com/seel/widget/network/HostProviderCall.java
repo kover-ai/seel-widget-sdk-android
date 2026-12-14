@@ -178,7 +178,7 @@ final class HostProviderCall<T> {
 
     // Same set Retrofit's Utils.throwIfFatal lets through.
     @SuppressWarnings("deprecation")
-    private static void throwIfFatal(Throwable t) {
+    static void throwIfFatal(Throwable t) {
         if (t instanceof VirtualMachineError) throw (VirtualMachineError) t;
         if (t instanceof ThreadDeath) throw (ThreadDeath) t;
         if (t instanceof LinkageError) throw (LinkageError) t;

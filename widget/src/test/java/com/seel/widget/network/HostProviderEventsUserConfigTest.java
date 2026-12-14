@@ -233,6 +233,22 @@ public class HostProviderEventsUserConfigTest {
     }
 
     @Test
+    public void eventGsonCannotSerialiseIsOneNetworkErrorOnMainAndNeverSent() {
+        EventsRequest request = sampleEvent();
+        request.setEventInfo(Collections.<String, Object>singletonMap("amount", Double.NaN));
+        EventsRecorder recorder = new EventsRecorder();
+
+        SeelApiClient.getInstance(context).createEvents(request, recorder);
+        assertEquals(0, recorder.size());
+        idle(Constants.CALL_TIMEOUT * 2L);
+
+        assertEquals(0, provider.count());
+        assertEquals(1, recorder.size());
+        assertEquals(NetworkError.NETWORK_ERROR, recorder.errors.get(0));
+        assertTrue(recorder.onMain.get(0));
+    }
+
+    @Test
     public void userConfigThrowingProviderNeverEscapes() {
         provider.sneakyThrowOnSend = new java.io.IOException("checked");
         SeelApiClient.getInstance(context).postUserConfig("u1", new UserConfigRequest("m_1", true));
