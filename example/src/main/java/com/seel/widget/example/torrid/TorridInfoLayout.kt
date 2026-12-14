@@ -23,10 +23,7 @@ import com.seel.widget.ui.CoverageTipsView
 import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import com.seel.widget.ui.layout.WFPInfoLayoutProvider
 
-/**
- * The Torrid "Learn more" pop-out: a card sized to its content over a dimmed backdrop. Set on the card's view
- * only, so the SDK's default full-screen info page stays as it is for every other brand.
- */
+// Set on the Torrid card only, so the SDK's default full-screen info page stays as it is for every other brand.
 class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPInfoLayoutProvider {
 
     override fun buildLayout(activity: Activity, quoteResponse: QuotesResponse?, actions: WFPInfoLayoutActions) {
@@ -36,8 +33,9 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
     internal fun build(context: Context, quote: QuotesResponse?, actions: WFPInfoLayoutActions): View {
         val root = FrameLayout(context).apply {
             setBackgroundColor(BACKDROP)
-            // Tapping outside the card dismisses; the card consumes its own taps below.
             setOnClickListener { actions.onClose.run() }
+            // The close icon is the labelled way out for TalkBack; an unlabelled full-screen target is noise.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val card = MaxHeightLinearLayout(context, context.resources.displayMetrics.heightPixels * 85 / 100).apply {
             orientation = LinearLayout.VERTICAL
