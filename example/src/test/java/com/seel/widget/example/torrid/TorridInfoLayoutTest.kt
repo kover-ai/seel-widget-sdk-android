@@ -79,12 +79,20 @@ class TorridInfoLayoutTest {
     }
 
     @Test
-    fun footerActionsReachTheHost() {
+    fun footerLinksReachTheHost() {
         val root = root().laidOutAt360dp() as ViewGroup
-        root.textView("Opt-In Now for Full Protection").performClick()
-        root.textView("No Need").performClick()
         root.textView("Privacy Policy").performClick()
         root.textView("Terms of Service").performClick()
-        assertEquals(listOf("optIn", "noNeed", "privacy", "terms"), calls)
+        assertEquals(listOf("privacy", "terms"), calls)
+    }
+
+    @Test
+    fun showsTheTorridHeaderCoveredRowsTilesAndAttribution() {
+        val texts = root().laidOutAt360dp().texts()
+        listOf(
+            "TORRID", "Worry-Free Purchase® for \$1.98", "We've got you covered for complete peace of mind.", "What's covered",
+            "Defective", "Not delivered", "Significantly delayed", "Free return shipping", "Extended returns",
+            "Instant resolution", "24/7 support", "Powered by Seel",
+        ).forEach { assertTrue("missing $it in $texts", it in texts) }
     }
 }

@@ -12,18 +12,17 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.core.view.ViewCompat
 import com.seel.widget.example.R
 import com.seel.widget.example.torrid.TorridCardParts.dp
 import com.seel.widget.models.QuotesResponse
 import com.seel.widget.theme.SeelTheme
-import com.seel.widget.ui.CoverageDetailsView
-import com.seel.widget.ui.CoverageInfoFooter
-import com.seel.widget.ui.CoverageTipsView
 import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import com.seel.widget.ui.layout.WFPInfoLayoutProvider
 
 // Set on the Torrid card only, so the SDK's default full-screen info page stays as it is for every other brand.
+// The coverage copy follows the Torrid design and is not read from the quote, so Torrid edits it here.
 class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPInfoLayoutProvider {
 
     override fun buildLayout(activity: Activity, quoteResponse: QuotesResponse?, actions: WFPInfoLayoutActions) {
@@ -47,8 +46,13 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
             }
             clipToOutline = true
         }
-        card.addView(header(context, quote, actions))
-        card.addView(body(context, quote, actions))
+        val header = header(context, quote, actions)
+        val body = body(context, actions)
+        val footer = footer(context, actions)
+        card.addView(header)
+        card.addView(body)
+        card.addView(footer)
+        card.pin(header, body, footer)
         root.addView(
             card,
             FrameLayout.LayoutParams(
@@ -62,15 +66,12 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
     }
 
     private fun header(context: Context, quote: QuotesResponse?, actions: WFPInfoLayoutActions): View {
-        val icon = ImageView(context).apply {
-            setImageResource(com.seel.widget.R.mipmap.seel_icon)
-            // Decorative: the title beside it already names the product.
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        // Wraps under the icon instead of squeezing the price into a one-letter column on a narrow card.
-        val title = TorridCardParts.textView(context, 16f, Typeface.DEFAULT_BOLD, theme.textPrimary).apply {
-            text = quote?.let { TorridCardParts.titleText(it, theme) }
-            ViewCompat.setAccessibilityHeading(this, true)
+        val wordmark = TextView(context).apply {
+            text = WORDMARK
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTypeface(theme.titleTypeface, Typeface.BOLD)
+            letterSpacing = 0.25f
+            setTextColor(theme.textPrimary)
         }
         val close = ImageView(context).apply {
             setImageResource(R.drawable.ic_torrid_close)
@@ -78,66 +79,161 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
             contentDescription = context.getString(com.seel.widget.R.string.seel_close)
             setOnClickListener { actions.onClose.run() }
         }
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val top = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(theme.cardHeaderBackground)
-            setPadding(dp(context, 20), dp(context, 8), dp(context, 4), dp(context, 8))
-            addView(icon, LinearLayout.LayoutParams(dp(context, 40), dp(context, 40)))
-            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(context, 10) })
+            addView(wordmark, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             // 48dp is the minimum touch target.
             addView(close, LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)))
         }
+        val icon = ImageView(context).apply {
+            setImageResource(com.seel.widget.R.mipmap.seel_icon)
+            // Decorative: the title beside it already names the product.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val title = TorridCardParts.textView(context, 18f, Typeface.DEFAULT_BOLD, theme.textPrimary).apply {
+            text = quote?.let { TorridCardParts.titleText(it, theme) } ?: DEFAULT_TITLE
+            ViewCompat.setAccessibilityHeading(this, true)
+        }
+        val titleRow = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            addView(icon, LinearLayout.LayoutParams(dp(context, 28), dp(context, 28)))
+            addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { marginStart = dp(context, 8) })
+        }
+        val tagline = TorridCardParts.textView(context, 13f, Typeface.DEFAULT, theme.textPrimary).apply {
+            text = TAGLINE
+            gravity = Gravity.CENTER
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(theme.cardHeaderBackground)
+            setPadding(dp(context, 20), dp(context, 8), dp(context, 8), dp(context, 16))
+            addView(top)
+            addView(titleRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(tagline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(context, 4); marginEnd = dp(context, 12) })
+        }
     }
 
-    private fun body(context: Context, quote: QuotesResponse?, actions: WFPInfoLayoutActions): View {
-        val label = TextView(context).apply {
-            text = context.getString(com.seel.widget.R.string.seel_whats_covered_by_seel)
-            setTextColor(theme.textPrimary)
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTypeface(null, Typeface.BOLD)
-        }
-        val details = CoverageDetailsView(context).apply {
-            background = GradientDrawable().apply {
-                setColor(0xFF333333.toInt())
-                cornerRadius = dp(context, 4).toFloat()
-            }
-            if (quote != null) {
-                setQuoteResponse(quote)
-                updateViews()
-            }
-        }
-        val tips = CoverageTipsView(context)
-        val footer = CoverageInfoFooter(context).apply {
-            setOptedInClickListener { actions.onOptIn.run() }
-            setNoNeedClickListener { actions.onNoNeed.run() }
-            setPrivacyPolicyClickListener { actions.onPrivacyPolicy.run() }
-            setTermsClickListener { actions.onTerms.run() }
+    private fun body(context: Context, actions: WFPInfoLayoutActions): MaxHeightScrollView {
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val heading = TorridCardParts.textView(context, 18f, Typeface.DEFAULT_BOLD, theme.textPrimary).apply {
+            text = "What's covered"
+            ViewCompat.setAccessibilityHeading(this, true)
         }
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(context, 20), dp(context, 20), dp(context, 20), dp(context, 18))
-            val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
-            val match = ViewGroup.LayoutParams.MATCH_PARENT
-            addView(label, LinearLayout.LayoutParams(match, wrap))
-            addView(details, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 16) })
-            addView(tips, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 20); marginStart = dp(context, 10); marginEnd = dp(context, 10) })
-            addView(footer, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 20) })
+            addView(heading, LinearLayout.LayoutParams(match, wrap))
+            COVERED.forEach { (icon, title, text) ->
+                addView(coveredRow(context, icon, title, text), LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 18) })
+            }
+            addView(
+                LinearLayout(context).apply {
+                    addView(tile(context, TILES[0]), LinearLayout.LayoutParams(0, match, 1f).apply { marginEnd = dp(context, 6) })
+                    addView(tile(context, TILES[1]), LinearLayout.LayoutParams(0, match, 1f).apply { marginStart = dp(context, 6) })
+                },
+                LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 22) },
+            )
+            setPadding(dp(context, 20), dp(context, 20), dp(context, 20), dp(context, 20))
         }
-        return ScrollView(context).apply {
+        return MaxHeightScrollView(context).apply {
             setBackgroundColor(theme.cardBackground)
             addView(content)
         }
     }
 
-    // A card taller than the screen would push the footer off; capping it lets the body scroll instead.
-    private class MaxHeightLinearLayout(context: Context, private val maxHeight: Int) : LinearLayout(context) {
+    private fun icon(context: Context, @DrawableRes res: Int, sizeDp: Int) = ImageView(context).apply {
+        setImageResource(res)
+        setColorFilter(theme.accent)
+        // The row title carries the meaning; the icon is decoration.
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
+    }
+
+    private fun titleAndText(context: Context, title: String, text: String, titleSp: Float) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(TorridCardParts.textView(context, titleSp, Typeface.DEFAULT_BOLD, theme.textPrimary).apply { this.text = title })
+        addView(
+            TorridCardParts.textView(context, 14f, Typeface.DEFAULT, theme.textSecondary).apply { this.text = text },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 2) },
+        )
+    }
+
+    private fun coveredRow(context: Context, @DrawableRes res: Int, title: String, text: String) = LinearLayout(context).apply {
+        addView(icon(context, res, 24).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(context, 2) })
+        addView(
+            titleAndText(context, title, text, 16f),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(context, 14) },
+        )
+    }
+
+    private fun tile(context: Context, item: Triple<Int, String, String>) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(context, 14), dp(context, 14), dp(context, 14), dp(context, 14))
+        background = GradientDrawable().apply {
+            setStroke(dp(context, 1), theme.cardBorder)
+            cornerRadius = dp(context, 4).toFloat()
+        }
+        addView(icon(context, item.first, 22))
+        addView(
+            titleAndText(context, item.second, item.third, 15f),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 8) },
+        )
+    }
+
+    private fun footer(context: Context, actions: WFPInfoLayoutActions): View {
+        val link = { label: String, onTap: Runnable ->
+            TorridCardParts.textView(context, 14f, Typeface.DEFAULT, theme.link).apply {
+                text = TorridCardParts.underlined(label, theme.link)
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = dp(context, 48)
+                setOnClickListener { onTap.run() }
+            }
+        }
+        val links = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(context, 20), 0, dp(context, 20), 0)
+            addView(link("Privacy Policy", actions.onPrivacyPolicy))
+            addView(link("Terms of Service", actions.onTerms), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 20) })
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(TorridCardParts.poweredBy(context, theme, 12f))
+        }
+        val divider = View(context).apply { setBackgroundColor(theme.cardBorder) }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 1)))
+            addView(links, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, 4); bottomMargin = dp(context, 4) })
+        }
+    }
+
+    private class MaxHeightScrollView(context: Context) : ScrollView(context) {
+        var maxHeight = Int.MAX_VALUE
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val capped = MeasureSpec.makeMeasureSpec(
-                minOf(maxHeight, MeasureSpec.getSize(heightMeasureSpec)),
-                MeasureSpec.AT_MOST,
-            )
-            super.onMeasure(widthMeasureSpec, capped)
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
+        }
+    }
+
+    // A card taller than the screen would push the footer off; the body scrolls in what is left between the pinned
+    // header and footer, so the Privacy and Terms links never leave the card.
+    private class MaxHeightLinearLayout(context: Context, private val maxHeight: Int) : LinearLayout(context) {
+        private var header: View? = null
+        private var body: MaxHeightScrollView? = null
+        private var footer: View? = null
+
+        fun pin(header: View, body: MaxHeightScrollView, footer: View) {
+            this.header = header
+            this.body = body
+            this.footer = footer
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val cap = minOf(maxHeight, MeasureSpec.getSize(heightMeasureSpec))
+            val unbounded = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            header?.measure(widthMeasureSpec, unbounded)
+            footer?.measure(widthMeasureSpec, unbounded)
+            body?.maxHeight = cap - (header?.measuredHeight ?: 0) - (footer?.measuredHeight ?: 0)
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST))
         }
     }
 
@@ -146,5 +242,23 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
         const val CARD_RADIUS_DP = 8
         const val MAX_WIDTH_DP = 420
         const val SIDE_MARGIN_DP = 20
+        const val WORDMARK = "TORRID"
+        const val DEFAULT_TITLE = "Worry-Free Purchase®"
+        const val TAGLINE = "We've got you covered for complete peace of mind."
+
+        val COVERED = listOf(
+            Triple(R.drawable.ic_torrid_defective, "Defective", "Product damaged during shipping or delivery."),
+            Triple(R.drawable.ic_torrid_not_delivered, "Not delivered", "The package was lost or never arrived."),
+            Triple(R.drawable.ic_torrid_delayed, "Significantly delayed", "Shipment is significantly delayed beyond the promised delivery date."),
+            Triple(R.drawable.ic_torrid_shipping, "Free return shipping", "Get your return shipping cost covered."),
+            Triple(
+                R.drawable.ic_torrid_calendar, "Extended returns",
+                "Enjoy an extra 30 days to return your items. Returns after the standard 60-day return window must be shipped back and cannot be returned in-store.",
+            ),
+        )
+        val TILES = listOf(
+            Triple(R.drawable.ic_torrid_instant, "Instant resolution", "Quick resolution in just a few clicks."),
+            Triple(R.drawable.ic_torrid_support, "24/7 support", "Get help anytime with fast response."),
+        )
     }
 }
