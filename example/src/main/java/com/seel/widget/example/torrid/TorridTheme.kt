@@ -67,8 +67,8 @@ internal object TorridCardParts {
         setTextColor(color)
     }
 
-    fun poweredBy(context: Context, theme: SeelTheme) =
-        textView(context, 10f, Typeface.DEFAULT, theme.textSecondary).apply { text = "Powered by Seel" }
+    fun poweredBy(context: Context, theme: SeelTheme, sizeSp: Float = 10f) =
+        textView(context, sizeSp, Typeface.DEFAULT, theme.textSecondary).apply { text = "Powered by Seel" }
 
     fun underlined(text: String, color: Int) = SpannableString(text).apply {
         setSpan(UnderlineSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

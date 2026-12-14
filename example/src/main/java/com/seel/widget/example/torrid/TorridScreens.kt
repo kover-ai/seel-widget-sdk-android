@@ -69,8 +69,11 @@ fun TorridCheckoutScreen(
         Heading("Checkout")
         widget()
         Summary(state)
-        Heading("Review")
-        reviewWidget()
+        // The review card repeats the offer, so it only appears once the shopper has opted in.
+        if (state.optedIn) {
+            Heading("Review")
+            reviewWidget()
+        }
     }
 }
 

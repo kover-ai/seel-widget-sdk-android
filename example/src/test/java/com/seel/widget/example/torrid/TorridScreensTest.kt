@@ -124,7 +124,7 @@ class TorridScreensTest {
         rule.setContent { TorridTemplateApp(state) }
         awaitMain { state.quote != null }
 
-        rule.runOnIdle { checkoutPlus().getChildAt(1).performClick() }
+        rule.runOnIdle { checkoutPlus().getChildAt(0).performClick() }
         rule.waitForIdle()
         awaitMain { quoteHost().server.requestCount >= 2 }
         rule.waitForIdle()
@@ -132,6 +132,22 @@ class TorridScreensTest {
         assertEquals(1, wfpViews().size)
         assertEquals(2, quoteHost().server.requestCount)
         assertEquals(2, rule.activity.window.decorView.texts().count { it == "Worry-Free Purchase® for \$1.98" })
+    }
+
+    @Test
+    fun theReviewCardIsHiddenUntilTheShopperOptsIn() {
+        val state = TorridBagState()
+        repeat(3) { quoteHost().enqueue(TorridFixtures.QUOTE_JSON) }
+        rule.setContent { TorridTemplateApp(state) }
+        awaitMain { state.quote != null }
+        rule.runOnIdle { checkoutPlus().getChildAt(1).performClick() }
+        rule.waitForIdle()
+        awaitMain { quoteHost().server.requestCount >= 2 }
+        rule.waitForIdle()
+
+        assertFalse(state.optedIn)
+        assertEquals(1, rule.activity.window.decorView.texts().count { it == "Worry-Free Purchase® for \$1.98" })
+        rule.onNodeWithText("Review").assertDoesNotExist()
     }
 
     @Test

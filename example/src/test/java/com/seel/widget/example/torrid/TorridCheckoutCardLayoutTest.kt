@@ -148,7 +148,7 @@ class TorridCheckoutCardLayoutTest {
         install(TorridCheckoutCardLayout.Mode.CHECKBOX)
         host.load(TorridFixtures.QUOTE_JSON)
         val coverage = "Covers shipping mishaps (lost, stolen, and damaged packages), free returns, and extended return windows."
-        assertTrue(view.texts().contains("$coverage Learn more"))
+        assertTrue(view.texts().contains("$coverage Learn\u00a0more"))
         assertTrue(view.texts().contains("Powered by Seel"))
     }
 
@@ -158,7 +158,7 @@ class TorridCheckoutCardLayoutTest {
         val longCopy = TorridFixtures.quote().extraInfo!!.coverageDetailsText!!.first()
         host.load(TorridFixtures.QUOTE_JSON.replace(longCopy, "Short."))
         view.layoutAt360dp()
-        val body = view.all<TextView>().single { it.text.endsWith(TorridCardParts.LEARN_MORE) }
+        val body = view.all<TextView>().single { it.text.endsWith(LEARN_MORE_NBSP) }
         assertTrue("height ${body.height}", body.height >= view.dpToPx(48))
     }
 
@@ -166,7 +166,7 @@ class TorridCheckoutCardLayoutTest {
     fun learnMoreIsReachableThroughALabelledAccessibilityAction() {
         install(TorridCheckoutCardLayout.Mode.CHECKBOX)
         host.load(TorridFixtures.QUOTE_JSON)
-        val body = view.all<TextView>().first { it.text.endsWith("Learn more") }
+        val body = view.all<TextView>().first { it.text.endsWith(LEARN_MORE_NBSP) }
         val info = body.createAccessibilityNodeInfo()
         val action = info.actionList.firstOrNull { it.label == "Learn more" }
         assertNotNull("no Learn more action", action)

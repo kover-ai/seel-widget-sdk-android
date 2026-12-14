@@ -83,7 +83,7 @@ class TorridOptInMirrorTest {
     fun optingInFromTheInfoScreenInAMixedCartLeavesTheCheckboxUnchecked() {
         state.setMixedCart(true)
         host.load(TorridFixtures.QUOTE_JSON)
-        host.view.all<TextView>().single { it.text.endsWith(TorridCardParts.LEARN_MORE) }.performClick()
+        host.view.all<TextView>().single { it.text.endsWith(LEARN_MORE_NBSP) }.performClick()
 
         infoScreenOptIn().onOptedInClicked()
         shadowOf(Looper.getMainLooper()).idle()
