@@ -1,5 +1,8 @@
 package com.seel.widget.compose
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -72,9 +75,11 @@ fun SeelWFPWidget(
     val currentOptedIn by rememberUpdatedState(optedIn)
     val quoteKey = remember(quote, refreshKey) { quoteKeyOf(quote) + "#" + refreshKey }
     val host = remember { WidgetHost() }
+    host.acceptInfoChoice = { applied -> if (applied != currentOptedIn) currentOnOptedInChange(applied) }
 
     AndroidView(
         factory = { context ->
+            InfoChoiceBridge.register(host)
             SeelWFPView(context).apply {
                 setOptedInCallback { applied, response ->
                     // The view also reports a forced `false` while loading or without an accepted
@@ -133,13 +138,64 @@ fun SeelWFPWidget(
                     view.updateWidgetWhenChanged(quote, callback)
                 }
                 host.requestedQuoteKey = quoteKey
+                InfoChoiceBridge.takePending(quoteKey)?.let { host.acceptInfoChoice(it) }
             }
         },
         onRelease = { view ->
             host.released = true
-            view.setOptedInCallback(null)
+            InfoChoiceBridge.unregister(host)
+            val shown = host.lastResponse
+            val key = host.requestedQuoteKey
+            // A rotation keeps the info screen open over the activity, and its opt-in still lands on this released
+            // view. Hand that one choice to the recreated widget; a late quote result carries a new response object
+            // and stays dropped.
+            if (key != null && shown != null && !shown.isRejected && view.context.activity()?.isChangingConfigurations == true) {
+                view.setOptedInCallback { applied, response ->
+                    if (response === shown) InfoChoiceBridge.forward(key, applied)
+                }
+            } else {
+                view.setOptedInCallback(null)
+            }
         },
     )
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+// Main thread only. It carries an info-screen choice from a view released by a rotation to the widget that replaced it,
+// or parks it until that widget has requested the same quote.
+private object InfoChoiceBridge {
+    private val live = mutableSetOf<WidgetHost>()
+    private var pendingKey: String? = null
+    private var pendingChoice = false
+
+    fun register(host: WidgetHost) {
+        live.add(host)
+    }
+
+    fun unregister(host: WidgetHost) {
+        live.remove(host)
+    }
+
+    fun forward(key: String, applied: Boolean) {
+        val target = live.firstOrNull { it.requestedQuoteKey == key }
+        if (target != null) {
+            target.acceptInfoChoice(applied)
+        } else {
+            pendingKey = key
+            pendingChoice = applied
+        }
+    }
+
+    fun takePending(key: String): Boolean? {
+        if (pendingKey != key) return null
+        pendingKey = null
+        return pendingChoice
+    }
 }
 
 private val QUOTE_KEY_GSON = GsonBuilder().serializeSpecialFloatingPointValues().create()
@@ -157,4 +213,5 @@ private class WidgetHost {
     var lastApplied: Boolean? = null
     var lastResponse: QuotesResponse? = null
     var released = false
+    var acceptInfoChoice: (Boolean) -> Unit = {}
 }

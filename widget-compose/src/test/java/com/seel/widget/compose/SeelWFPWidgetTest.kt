@@ -18,6 +18,7 @@ import com.seel.widget.models.QuotesResponse
 import com.seel.widget.network.NetworkError
 import com.seel.widget.network.SeelApiClient
 import com.seel.widget.ui.SeelSwitch
+import com.seel.widget.ui.SeelWFPInfoActivity
 import com.seel.widget.ui.SeelWFPView
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions
 import com.seel.widget.ui.layout.WFPWidgetLayoutData
@@ -289,6 +290,42 @@ class SeelWFPWidgetTest {
     }
 
     @Test
+    fun infoScreenOptInSurvivesRotationWhileItIsOpen() {
+        val restoration = StateRestorationTester(rule)
+        var optedIn: Boolean? = null
+        var loaded = false
+        restoration.setContent {
+            var saved by rememberSaveable { mutableStateOf(false) }
+            optedIn = saved
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = saved,
+                onOptedInChange = { saved = it },
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        val view = findSeelView(rule.activity.window.decorView) ?: error("no SeelWFPView in the hierarchy")
+        rule.runOnUiThread {
+            SeelWFPView::class.java.getDeclaredMethod("displayInfo").apply { isAccessible = true }.invoke(view)
+        }
+
+        // Robolectric has no real recreation, so the flag the release hook reads is set by hand.
+        org.robolectric.util.ReflectionHelpers.setField(rule.activity, "mChangingConfigurations", true)
+        loaded = false
+        restoration.emulateSavedInstanceStateRestore()
+        awaitUntil { loaded }
+        assertEquals(false, optedIn)
+
+        val listener = SeelWFPInfoActivity::class.java.getDeclaredField("staticOptedInClickListener")
+            .apply { isAccessible = true }.get(null) as SeelWFPInfoActivity.OptedInClickListener
+        rule.runOnUiThread { listener.onOptedInClicked() }
+
+        awaitUntil { optedIn == true }
+        assertTrue("the recreated toggle must show the choice made on the info screen", toggle().isOn)
+    }
+
+    @Test
     fun refreshKeyRetriesSameQuoteAfterError() {
         failQuotes = true
         var attempt by mutableStateOf(0)
@@ -505,6 +542,14 @@ class SeelWFPWidgetTest {
 
     private fun toggle(): SeelSwitch =
         findView(rule.activity.window.decorView) ?: error("no SeelSwitch in the hierarchy")
+
+    private fun findSeelView(view: View): SeelWFPView? {
+        if (view is SeelWFPView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) findSeelView(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
 
     private fun findView(view: View): SeelSwitch? {
         if (view is SeelSwitch) return view
