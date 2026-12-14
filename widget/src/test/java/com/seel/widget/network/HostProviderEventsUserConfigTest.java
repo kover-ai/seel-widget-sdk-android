@@ -233,6 +233,57 @@ public class HostProviderEventsUserConfigTest {
     }
 
     @Test
+    public void eventGsonCannotSerialiseIsOneNetworkErrorOnMainAndNeverSent() {
+        EventsRequest request = sampleEvent();
+        request.setEventInfo(Collections.<String, Object>singletonMap("amount", Double.NaN));
+        EventsRecorder recorder = new EventsRecorder();
+
+        SeelApiClient.getInstance(context).createEvents(request, recorder);
+        assertEquals(0, recorder.size());
+        idle(Constants.CALL_TIMEOUT * 2L);
+
+        assertEquals(0, provider.count());
+        assertEquals(1, recorder.size());
+        assertEquals(NetworkError.NETWORK_ERROR, recorder.errors.get(0));
+        assertTrue(recorder.onMain.get(0));
+    }
+
+    @Test
+    public void keyModeUserConfigDotSegmentsNeverReachTheNetworkAndNeverThrow() throws Exception {
+        SeelClient.getInstance().configure(context, "sk_key", SeelEnvironment.DEVELOPMENT, base);
+        SeelApiClient.getInstance(context).reinitialize(base);
+
+        for (String id : new String[]{".", ".."}) {
+            SeelApiClient.getInstance(context).postUserConfig(id, new UserConfigRequest("m_1", true));
+        }
+        idle(500);
+        Thread.sleep(300);
+
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test
+    public void providerUserConfigDotSegmentsMatchKeyModeAndSendNothing() {
+        for (String id : new String[]{".", ".."}) {
+            SeelApiClient.getInstance(context).postUserConfig(id, new UserConfigRequest("m_1", true));
+            idle(Constants.CALL_TIMEOUT * 2L);
+        }
+
+        assertEquals(0, provider.count());
+        assertEquals(0, server.getRequestCount());
+    }
+
+    @Test
+    public void providerUserConfigIdThatMerelyContainsDotsIsStillSent() {
+        SeelApiClient.getInstance(context).postUserConfig("a.b", new UserConfigRequest("m_1", true));
+        SeelApiClient.getInstance(context).postUserConfig("...", new UserConfigRequest("m_1", true));
+        idle(0);
+
+        assertEquals(2, provider.count());
+        assertEquals("/v1/ecommerce/user-configs/a.b", provider.get(0).request.getPath());
+    }
+
+    @Test
     public void userConfigThrowingProviderNeverEscapes() {
         provider.sneakyThrowOnSend = new java.io.IOException("checked");
         SeelApiClient.getInstance(context).postUserConfig("u1", new UserConfigRequest("m_1", true));

@@ -199,8 +199,9 @@ SeelWidgetSDK.getInstance().createEvents(event, new SeelApiCallback<EventsRespon
 | Method | Description |
 |--------|-------------|
 | `configure(Context, SeelHostProvider, SeelEnvironment)` | Initialize SDK with a host provider (recommended, see Server-side provider) |
+| `configure(Context, SeelHostProvider)` | Same, with the PRODUCTION environment |
 | `configure(Context, String apiKey, SeelEnvironment)` | Deprecated: initialize SDK with the API key in the app |
-| `getApiKey()` | Get current API key |
+| `getApiKey()` | Current API key, null in provider mode |
 | `getEnvironment()` | Get current environment |
 | `isConfigured()` | Check if SDK is configured |
 | `createEvents(EventsRequest, SeelApiCallback)` | Send tracking event |

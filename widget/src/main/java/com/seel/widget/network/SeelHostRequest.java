@@ -2,7 +2,6 @@ package com.seel.widget.network;
 
 import androidx.annotation.NonNull;
 
-/** One Seel call, as handed to the host's {@link SeelHostProvider}. */
 public final class SeelHostRequest {
 
     private final SeelHostOperation operation;

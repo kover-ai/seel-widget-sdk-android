@@ -239,6 +239,25 @@ public class HostProviderQuoteTest {
     }
 
     @Test
+    public void quoteGsonCannotSerialiseIsOneNetworkErrorOnMainAndNeverSent() {
+        QuotesRequest request = sampleRequest();
+        QuotesRequest.LineItem item = new QuotesRequest.LineItem();
+        item.setPrice(Double.NaN);
+        request.setLineItems(Collections.singletonList(item));
+        Recorder recorder = new Recorder();
+
+        SeelApiClient.getInstance(context).getQuotes(request, recorder);
+        assertEquals("the error is posted, not thrown or delivered inline", 0, recorder.size());
+        idle(Constants.CALL_TIMEOUT * 2L);
+
+        assertEquals(0, provider.count());
+        assertEquals(1, recorder.size());
+        assertEquals(NetworkError.NETWORK_ERROR, recorder.get(0).error);
+        assertEquals("Network request failed", recorder.get(0).message);
+        assertTrue(recorder.get(0).onMain);
+    }
+
+    @Test
     public void providerThrowingInsideSendIsRetriedThenNetworkError() {
         provider.throwOnSend = new IllegalStateException("host bug");
         Recorder recorder = new Recorder();

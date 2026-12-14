@@ -220,8 +220,10 @@ public class SeelApiClient {
         SeelLogger.debug(TAG, "Getting quotes for cart: %s", quote.getCartID());
 
         if (provider != null) {
+            String json = serialiseOrFail(quote, callback);
+            if (json == null) return;
             SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.QUOTE, QUOTES_PATH,
-                    HostProviderCall.toJson(quote), Constants.VERSION);
+                    json, Constants.VERSION);
             HostProviderCall.start(provider, hostRequest, QuotesResponse.class,
                     Constants.MAX_RETRY_ATTEMPTS, callback);
             return;
@@ -289,8 +291,10 @@ public class SeelApiClient {
         SeelLogger.debug(TAG, "Creating events");
 
         if (provider != null) {
+            String json = serialiseOrFail(eventsRequest, callback);
+            if (json == null) return;
             SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.EVENT, EVENTS_PATH,
-                    HostProviderCall.toJson(eventsRequest), Constants.VERSION);
+                    json, Constants.VERSION);
             // Events never retry: key-mode events have no app-level retry either.
             HostProviderCall.start(provider, hostRequest, EventsResponse.class, 1, callback);
             return;
@@ -338,9 +342,16 @@ public class SeelApiClient {
         }
 
         if (provider != null) {
+            // Retrofit rejects these @Path values, and unreserved encoding would leave a traversal segment.
+            if (".".equals(userID) || "..".equals(userID)) {
+                SeelLogger.debug(TAG, "postUserConfig skipped => invalid user id");
+                postError(IGNORE_RESULT, NetworkError.NETWORK_ERROR, "Network request failed");
+                return;
+            }
+            String json = serialiseOrFail(request, IGNORE_RESULT);
+            if (json == null) return;
             SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.USER_CONFIG,
-                    USER_CONFIG_PATH_PREFIX + encodePathSegment(userID), HostProviderCall.toJson(request),
-                    Constants.VERSION);
+                    USER_CONFIG_PATH_PREFIX + encodePathSegment(userID), json, Constants.VERSION);
             HostProviderCall.start(provider, hostRequest, Void.class, Constants.MAX_RETRY_ATTEMPTS, IGNORE_RESULT);
             return;
         }
@@ -388,6 +399,18 @@ public class SeelApiClient {
             }
         }
         return out.toString();
+    }
+
+    // Key mode's Retrofit converter failures land in onFailure; match that instead of throwing to the caller.
+    private static <T> String serialiseOrFail(Object body, SeelApiCallback<T> callback) {
+        try {
+            return HostProviderCall.toJson(body);
+        } catch (Throwable t) {
+            HostProviderCall.throwIfFatal(t);
+            SeelLogger.debug(TAG, "Request serialisation failed: %s", t.getMessage());
+            postError(callback, NetworkError.NETWORK_ERROR, "Network request failed");
+            return null;
+        }
     }
 
     private static <T> void postError(SeelApiCallback<T> callback, NetworkError error, String message) {
