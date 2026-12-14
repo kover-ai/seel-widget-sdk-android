@@ -33,7 +33,10 @@ final class HostProviderCall<T> {
     private final SeelHostProvider provider;
     private final SeelHostRequest request;
     private final Class<T> responseType;
-    private final SeelApiClient.SeelApiCallback<T> callback;
+    // Cleared on settle: a host may keep its SeelHostCallback, and that must not pin the
+    // integrator's callback (often a View or Activity) past the call.
+    @Nullable
+    private SeelApiClient.SeelApiCallback<T> callback;
     private final int maxAttempts;
     private final String label;
     private final AtomicBoolean terminal = new AtomicBoolean(false);
@@ -158,10 +161,13 @@ final class HostProviderCall<T> {
     private void finish(@Nullable T response, @Nullable NetworkError error, @Nullable String message) {
         if (!terminal.compareAndSet(false, true)) return;
         MAIN.removeCallbacksAndMessages(this);
+        SeelApiClient.SeelApiCallback<T> target = callback;
+        callback = null;
+        if (target == null) return;
         if (error == null) {
-            callback.onSuccess(response);
+            target.onSuccess(response);
         } else {
-            callback.onError(error, message);
+            target.onError(error, message);
         }
     }
 

@@ -3,7 +3,7 @@ package com.seel.widget.network;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -27,6 +27,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLog;
 
+import java.lang.ref.WeakReference;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -264,6 +265,28 @@ public class HostProviderQuoteTest {
         assertEquals(1, recorder.size());
         assertEquals(NetworkError.NETWORK_ERROR, recorder.get(0).error);
         assertEquals("Network request failed", recorder.get(0).message);
+    }
+
+    @Test
+    public void settledCallDoesNotPinTheIntegratorCallbackWhileTheHostKeepsItsCallback() throws Exception {
+        WeakReference<Recorder> integrator = startQuoteWithUnreferencedRecorder();
+        idle(0);
+        idle(Constants.CALL_TIMEOUT * 2L);
+        assertTrue("the host still holds its callbacks", provider.count() >= 1);
+
+        for (int i = 0; i < 20 && integrator.get() != null; i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+
+        assertNull("integrator callback still reachable after the call settled", integrator.get());
+        assertNotNull(provider.get(0).callback);
+    }
+
+    private WeakReference<Recorder> startQuoteWithUnreferencedRecorder() {
+        Recorder recorder = new Recorder();
+        SeelApiClient.getInstance(context).getQuotes(sampleRequest(), recorder);
+        return new WeakReference<>(recorder);
     }
 
     @Test
