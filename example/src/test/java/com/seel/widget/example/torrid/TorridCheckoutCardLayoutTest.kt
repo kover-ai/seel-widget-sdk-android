@@ -2,6 +2,7 @@ package com.seel.widget.example.torrid
 
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.CheckBox
@@ -206,7 +207,7 @@ class TorridCheckoutCardLayoutTest {
     }
 
     private fun boxFill(box: CheckBox): Int {
-        val shown = box.buttonDrawable!!.current
+        val shown = (box.buttonDrawable as InsetDrawable).drawable!!.current
         val shape = (if (shown is LayerDrawable) shown.getDrawable(0) else shown) as GradientDrawable
         return shape.color!!.defaultColor
     }
