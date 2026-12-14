@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,7 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,9 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.seel.widget.compose.SeelCheckoutPlus
 import com.seel.widget.models.QuotesResponse
 import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.SeelWebViewController
+import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import com.seel.widget.ui.layout.ToggleStyle
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions
 import com.seel.widget.ui.layout.WFPWidgetLayoutData
@@ -110,8 +119,36 @@ private tailrec fun Context.activity(): Activity? = when (this) {
 // Read-only cards render the holder's quote instead of hosting a SeelWFPView: a second view would request its
 // own quote and both responses would race into the same holder.
 @Composable
-fun TorridReviewCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) =
-    ProviderCard(provider, state.quote, state.optedIn, modifier)
+fun TorridReviewCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    ProviderCard(provider, state.quote, state.optedIn, modifier, onInfoTapped = { showInfo = true })
+    if (showInfo) TorridInfoDialog(state) { showInfo = false }
+}
+
+internal fun torridInfoActions(context: Context, state: TorridBagState, onDismiss: () -> Unit): WFPInfoLayoutActions {
+    val extra = state.quote?.extraInfo
+    fun open(url: String?) = url?.let { SeelWebViewController.show(context, it) }
+    return WFPInfoLayoutActions(
+        onDismiss,
+        { state.setOptedIn(true); onDismiss() },
+        { state.setOptedIn(false); onDismiss() },
+        { open(extra?.privacyPolicyURL) },
+        { open(extra?.termsURL) },
+    )
+}
+
+// The SDK's info activity cannot take a custom layout from outside the SDK package, and the interactive card's view
+// is not on this screen, so the read-only card hosts the same Torrid layout itself and writes the choice to the holder.
+@Composable
+private fun TorridInfoDialog(state: TorridBagState, onDismiss: () -> Unit) {
+    val layout = remember { TorridInfoLayout() }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        AndroidView(
+            factory = { context -> layout.build(context, state.quote, torridInfoActions(context, state, onDismiss)) },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
 
 // Previews and tests only: it feeds the provider through its public contract, so it never goes through setup
 // or the opt-in callback, which an interactive card must.
@@ -129,11 +166,12 @@ private fun ProviderCard(
     quote: QuotesResponse?,
     toggleOn: Boolean,
     modifier: Modifier,
+    onInfoTapped: () -> Unit = {},
 ) {
     AndroidView(
         factory = { context ->
             FrameLayout(context).also {
-                provider.buildLayout(it, WFPWidgetLayoutActions({}, WFPWidgetLayoutActions.OnToggleChanged { }, {}))
+                provider.buildLayout(it, WFPWidgetLayoutActions({ onInfoTapped() }, WFPWidgetLayoutActions.OnToggleChanged { }, {}))
             }
         },
         modifier = modifier.fillMaxWidth(),

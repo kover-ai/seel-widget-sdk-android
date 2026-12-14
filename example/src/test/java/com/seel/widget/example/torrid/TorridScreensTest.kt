@@ -2,6 +2,7 @@ package com.seel.widget.example.torrid
 
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.seel.widget.ui.SeelCheckoutPlusView
@@ -160,6 +162,37 @@ class TorridScreensTest {
         rule.onNodeWithText(TorridScenario.SHIP_ONLY.label).assertIsDisplayed()
         rule.onNode(hasAnyChild(hasText(TorridScenario.SHIP_ONLY.label)), useUnmergedTree = true)
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
+    }
+
+    @Test
+    fun learnMoreOnTheReviewCardOpensTheInfoCard() {
+        val state = shipOnly().also { it.setOptedIn(true) }
+        rule.setContent { TorridReviewCard(state, TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY)) }
+        rule.waitForIdle()
+        rule.onNode(isDialog()).assertDoesNotExist()
+
+        val learnMore = rule.activity.window.decorView.all<TextView>().first { it.text.toString().replace('\u00A0', ' ').contains("Learn more") }
+        rule.runOnIdle { learnMore.performClick() }
+        rule.waitForIdle()
+
+        rule.onNode(isDialog()).assertExists()
+    }
+
+    @Test
+    fun theReviewInfoCardChoicesWriteTheHolderAndDismiss() {
+        val state = shipOnly()
+        var dismissed = 0
+        val actions = torridInfoActions(rule.activity, state) { dismissed++ }
+
+        actions.onOptIn.run()
+        assertTrue(state.optedIn)
+        actions.onNoNeed.run()
+        assertFalse(state.optedIn)
+        assertEquals(2, dismissed)
+
+        TorridScenario.MIXED.applyTo(state)
+        actions.onOptIn.run()
+        assertFalse("a mixed cart refuses the opt-in", state.optedIn)
     }
 
     private var host: QuoteHost? = null
