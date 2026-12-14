@@ -391,7 +391,6 @@ public class HostProviderQuoteTest {
         return recorder.get(0);
     }
 
-    /** Waits past the longest possible backoff before answering each new attempt. */
     private void answerEachAttempt(java.util.function.Consumer<SeelHostCallback> answer) {
         idle(0);
         for (int answered = 0; answered < provider.count(); answered++) {
