@@ -41,6 +41,7 @@ public class SeelApiClient {
     private static final String TAG = Constants.TAG_API_CLIENT;
     private static volatile SeelApiClient instance;
     private static final ReentrantLock lock = new ReentrantLock();
+    private static final String QUOTES_PATH = "/v1/ecommerce/quotes";
     
     private SeelApiService apiService;
     private SeelApiService logApiService;
@@ -186,7 +187,10 @@ public class SeelApiClient {
      * @param callback API callback
      */
     public void getQuotes(@NonNull QuotesRequest quote, @NonNull SeelApiCallback<QuotesResponse> callback) {
-        if (!isInitialized) {
+        // Read once: a configure during this call's retries must not switch where they go.
+        SeelHostProvider provider = SeelClient.getInstance().getHostProvider();
+        // Provider mode never touches Retrofit, so a failed Retrofit init must not block it.
+        if (provider == null && !isInitialized) {
             Log.e(TAG, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             return;
@@ -205,6 +209,14 @@ public class SeelApiClient {
         }
         
         SeelLogger.debug(TAG, "Getting quotes for cart: %s", quote.getCartID());
+
+        if (provider != null) {
+            SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.QUOTE, QUOTES_PATH,
+                    HostProviderCall.toJson(quote), Constants.VERSION);
+            HostProviderCall.start(provider, hostRequest, QuotesResponse.class,
+                    Constants.MAX_RETRY_ATTEMPTS, callback);
+            return;
+        }
         
         Call<QuotesResponse> call = apiService.getQuotes(quote);
         call.enqueue(new Callback<QuotesResponse>() {
