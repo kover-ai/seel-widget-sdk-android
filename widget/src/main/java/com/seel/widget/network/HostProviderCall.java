@@ -83,8 +83,10 @@ final class HostProviderCall<T> {
         }, Constants.READ_TIMEOUT);
         try {
             provider.send(request, attempt);
-        } catch (RuntimeException e) {
-            attempt.onFailure(e);
+        } catch (Throwable t) {
+            // Kotlin hosts can throw checked exceptions Java cannot declare; only fatal errors escape.
+            throwIfFatal(t);
+            attempt.onFailure(t);
         }
     }
 
@@ -161,6 +163,14 @@ final class HostProviderCall<T> {
         } else {
             callback.onError(error, message);
         }
+    }
+
+    // Same set Retrofit's Utils.throwIfFatal lets through.
+    @SuppressWarnings("deprecation")
+    private static void throwIfFatal(Throwable t) {
+        if (t instanceof VirtualMachineError) throw (VirtualMachineError) t;
+        if (t instanceof ThreadDeath) throw (ThreadDeath) t;
+        if (t instanceof LinkageError) throw (LinkageError) t;
     }
 
     private void schedule(Runnable task, long delayMs) {

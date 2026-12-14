@@ -252,6 +252,21 @@ public class HostProviderQuoteTest {
     }
 
     @Test
+    public void providerSneakyThrowingCheckedExceptionIsRetriedThenNetworkError() {
+        provider.sneakyThrowOnSend = new java.io.IOException("checked from a Kotlin host");
+        Recorder recorder = new Recorder();
+
+        SeelApiClient.getInstance(context).getQuotes(sampleRequest(), recorder);
+        assertEquals(0, recorder.size());
+        idle(Constants.CALL_TIMEOUT * 2L);
+
+        assertEquals(Constants.MAX_RETRY_ATTEMPTS, provider.count());
+        assertEquals(1, recorder.size());
+        assertEquals(NetworkError.NETWORK_ERROR, recorder.get(0).error);
+        assertEquals("Network request failed", recorder.get(0).message);
+    }
+
+    @Test
     public void duplicateAndLateAnswersNeverStartASecondRetryChain() {
         Recorder recorder = new Recorder();
         SeelApiClient.getInstance(context).getQuotes(sampleRequest(), recorder);
@@ -362,6 +377,11 @@ public class HostProviderQuoteTest {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    private static <E extends Throwable> void sneakyThrow(Throwable t) throws E {
+        throw (E) t;
+    }
+
     private static void idle(long ms) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
     }
@@ -390,6 +410,7 @@ public class HostProviderQuoteTest {
     static final class FakeProvider implements SeelHostProvider {
         private final List<Sent> sends = Collections.synchronizedList(new ArrayList<>());
         RuntimeException throwOnSend;
+        Throwable sneakyThrowOnSend;
         java.util.function.Consumer<SeelHostCallback> answerInline;
 
         @Override
@@ -397,6 +418,7 @@ public class HostProviderQuoteTest {
             sends.add(new Sent(request, callback, Looper.myLooper() == Looper.getMainLooper()));
             if (answerInline != null) answerInline.accept(callback);
             if (throwOnSend != null) throw throwOnSend;
+            if (sneakyThrowOnSend != null) HostProviderQuoteTest.<RuntimeException>sneakyThrow(sneakyThrowOnSend);
         }
 
         int count() {
