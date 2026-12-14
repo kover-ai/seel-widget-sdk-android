@@ -326,6 +326,36 @@ class SeelWFPWidgetTest {
     }
 
     @Test
+    fun aLateQuoteResultOnAReleasedViewDoesNotChangeTheChoice() {
+        val restoration = StateRestorationTester(rule)
+        var optedIn: Boolean? = null
+        var loaded = false
+        restoration.setContent {
+            var saved by rememberSaveable { mutableStateOf(false) }
+            optedIn = saved
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = saved,
+                onOptedInChange = { saved = it },
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        val view = findSeelView(rule.activity.window.decorView) ?: error("no SeelWFPView in the hierarchy")
+        org.robolectric.util.ReflectionHelpers.setField(rule.activity, "mChangingConfigurations", true)
+        loaded = false
+        restoration.emulateSavedInstanceStateRestore()
+        awaitUntil { loaded }
+
+        val callback = SeelWFPView::class.java.getDeclaredField("optedInCallback")
+            .apply { isAccessible = true }.get(view) as SeelWFPView.WFPOptedInCallback
+        rule.runOnUiThread { callback.onOptedIn(true, QuotesResponse()) }
+        pumpFor(300)
+
+        assertEquals(false, optedIn)
+    }
+
+    @Test
     fun refreshKeyRetriesSameQuoteAfterError() {
         failQuotes = true
         var attempt by mutableStateOf(0)

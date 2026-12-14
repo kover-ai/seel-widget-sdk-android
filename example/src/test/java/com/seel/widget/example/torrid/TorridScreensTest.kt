@@ -178,6 +178,23 @@ class TorridScreensTest {
         rule.onNode(isDialog()).assertExists()
     }
 
+    @Test
+    fun theReviewInfoCardChoicesWriteTheHolderAndDismiss() {
+        val state = shipOnly()
+        var dismissed = 0
+        val actions = torridInfoActions(rule.activity, state) { dismissed++ }
+
+        actions.onOptIn.run()
+        assertTrue(state.optedIn)
+        actions.onNoNeed.run()
+        assertFalse(state.optedIn)
+        assertEquals(2, dismissed)
+
+        TorridScenario.MIXED.applyTo(state)
+        actions.onOptIn.run()
+        assertFalse("a mixed cart refuses the opt-in", state.optedIn)
+    }
+
     private var host: QuoteHost? = null
 
     private fun quoteHost() = host ?: QuoteHost(rule.activity.applicationContext).also { host = it }

@@ -167,7 +167,7 @@ private tailrec fun Context.activity(): Activity? = when (this) {
 }
 
 // Main thread only. It carries an info-screen choice from a view released by a rotation to the widget that replaced it,
-// or parks it until that widget has requested the same quote.
+// or parks it until the next widget requests a quote, which takes it only for the same key so it cannot go stale.
 private object InfoChoiceBridge {
     private val live = mutableSetOf<WidgetHost>()
     private var pendingKey: String? = null
@@ -192,9 +192,9 @@ private object InfoChoiceBridge {
     }
 
     fun takePending(key: String): Boolean? {
-        if (pendingKey != key) return null
+        val choice = if (pendingKey == key) pendingChoice else null
         pendingKey = null
-        return pendingChoice
+        return choice
     }
 }
 

@@ -125,6 +125,18 @@ fun TorridReviewCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, m
     if (showInfo) TorridInfoDialog(state) { showInfo = false }
 }
 
+internal fun torridInfoActions(context: Context, state: TorridBagState, onDismiss: () -> Unit): WFPInfoLayoutActions {
+    val extra = state.quote?.extraInfo
+    fun open(url: String?) = url?.let { SeelWebViewController.show(context, it) }
+    return WFPInfoLayoutActions(
+        onDismiss,
+        { state.setOptedIn(true); onDismiss() },
+        { state.setOptedIn(false); onDismiss() },
+        { open(extra?.privacyPolicyURL) },
+        { open(extra?.termsURL) },
+    )
+}
+
 // The SDK's info activity cannot take a custom layout from outside the SDK package, and the interactive card's view
 // is not on this screen, so the read-only card hosts the same Torrid layout itself and writes the choice to the holder.
 @Composable
@@ -132,18 +144,7 @@ private fun TorridInfoDialog(state: TorridBagState, onDismiss: () -> Unit) {
     val layout = remember { TorridInfoLayout() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         AndroidView(
-            factory = { context ->
-                val extra = state.quote?.extraInfo
-                fun open(url: String?) = url?.let { SeelWebViewController.show(context, it) }
-                val actions = WFPInfoLayoutActions(
-                    onDismiss,
-                    { state.setOptedIn(true); onDismiss() },
-                    { state.setOptedIn(false); onDismiss() },
-                    { open(extra?.privacyPolicyURL) },
-                    { open(extra?.termsURL) },
-                )
-                layout.build(context, state.quote, actions)
-            },
+            factory = { context -> layout.build(context, state.quote, torridInfoActions(context, state, onDismiss)) },
             modifier = Modifier.fillMaxSize(),
         )
     }
