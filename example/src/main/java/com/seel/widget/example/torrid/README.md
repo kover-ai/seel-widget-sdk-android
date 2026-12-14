@@ -113,7 +113,7 @@ SeelWFPView(context).apply {
 }
 ```
 
-In Compose, `remember` the provider so recomposition does not create a new one. `setInfoLayoutProvider(...)` does the same for the info screen opened by "Learn more"; the template leaves it unset, so that screen is the SDK's default and unthemed.
+In Compose, `remember` the provider so recomposition does not create a new one. `setInfoLayoutProvider(...)` does the same for the info screen opened by "Learn more"; the template sets `TorridInfoLayout`, a pop-out card over a dimmed backdrop (tap outside or the close icon dismisses). Other brands keep the SDK's full-screen default.
 
 Accessibility the cards already meet, keep it when you edit: every tap target at least 48dp (checkbox, "Learn more"; the checkout card body that holds "Learn more" has a 48dp minimum height so short coverage copy cannot shrink it), the checkbox is a real `CheckBox` with a content description and checked state, "Powered by Seel" at least 9sp (the checkout card uses a 9sp corner caption as in Figma, the cart card 10sp), and the body text carries an accessibility action named "Learn more" because TalkBack reads that text as one node.
 

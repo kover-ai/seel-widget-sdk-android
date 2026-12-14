@@ -80,10 +80,12 @@ fun TorridCheckoutScreen(
 @Composable
 fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
     val request = remember { TorridFixtures.request() }
+    val infoLayout = remember { TorridInfoLayout() }
     AndroidView(
         factory = { context ->
             SeelWFPView(context).apply {
                 setLayoutProvider(provider)
+                setInfoLayoutProvider(infoLayout)
                 bindTo(state)
                 setup(request, null)
             }
