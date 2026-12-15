@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -53,9 +52,6 @@ class TorridTemplateViewModel(handle: SavedStateHandle) : ViewModel() {
 
 @Composable
 internal fun TorridTemplateApp(state: TorridBagState) {
-    val cart = remember { TorridCartCardLayout() }
-    val checkbox = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }
-    val review = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY) }
     var onCheckout by rememberSaveable { mutableStateOf(false) }
     BackHandler(onCheckout) { onCheckout = false }
 
@@ -65,12 +61,12 @@ internal fun TorridTemplateApp(state: TorridBagState) {
         if (onCheckout) {
             TorridCheckoutScreen(
                 state,
-                widget = { TorridCard(state, checkbox) },
-                reviewWidget = { TorridReviewCard(state, review) },
+                widget = { TorridCard(state, { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }) },
+                reviewWidget = { TorridReviewCard(state, { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY) }) },
                 modifier = screen,
             )
         } else {
-            TorridBagScreen(state, widget = { TorridCard(state, cart) }, onNavigate = { onCheckout = true }, modifier = screen)
+            TorridBagScreen(state, widget = { TorridCard(state, { TorridCartCardLayout() }) }, onNavigate = { onCheckout = true }, modifier = screen)
         }
         TorridScenarioPicker(state)
     }
