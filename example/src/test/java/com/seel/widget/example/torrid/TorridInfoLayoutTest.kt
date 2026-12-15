@@ -6,10 +6,10 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
-import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import com.google.gson.Gson
 import com.seel.widget.example.R
 import com.seel.widget.models.QuotesResponse
+import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

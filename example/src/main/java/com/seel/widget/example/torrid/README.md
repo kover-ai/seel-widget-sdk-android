@@ -113,7 +113,7 @@ SeelWFPView(context).apply {
 }
 ```
 
-Use one provider instance per `SeelWFPView`, because a released view can still run `refreshLayout()` when a late quote lands. In Compose, create the provider inside the card's `AndroidView` factory (as `TorridCard` does with its `newProvider` lambda) so recomposition does not create a new one and no two views share one. `setInfoLayoutProvider(...)` does the same for the info screen opened by "Learn more"; the template sets `TorridInfoLayout`, a pop-out card over a dimmed backdrop (tap outside or the close icon dismisses) in the Torrid design: wordmark header, covered rows, two tiles, Privacy/Terms and "Powered by Seel". Its covered rows are server-driven from `extra_info.coverage_details_text` (`"Title\nCaption"` per entry, entries from index 1 because entry 0 is the checkout card body) with a code fallback when the entries are absent or malformed; the two tiles, wordmark, tagline and icons are code-owned. It has no opt-in button. Other brands keep the SDK's full-screen default.
+Use one provider instance per `SeelWFPView`, because a released view can still run `refreshLayout()` when a late quote lands. In Compose, create the provider inside the card's `AndroidView` factory (as `TorridCard` does with its `newProvider` lambda) so recomposition does not create a new one and no two views share one. `setInfoLayoutProvider(...)` does the same for the info screen opened by "Learn more"; the template sets `TorridInfoLayout`, a pop-out card over a dimmed backdrop (tap outside or the close icon dismisses) in the Torrid design: TORRID wordmark header, title, covered rows, two tiles, Privacy/Terms and "Powered by Seel". Its covered rows are server-driven from `extra_info.coverage_details_text` (`"Title\nCaption"` per entry, entries from index 1 because entry 0 is the checkout card body) with a code fallback when the entries are absent or malformed; the header title (`<widget_title> for <price>`) is server-driven from `extra_info.widget_title`, with the code default "Worry-Free Purchase" only when there is no quote; the two tiles, the TORRID wordmark text, tagline and icons are code-owned. It has no opt-in button. Other brands keep the SDK's full-screen default.
 
 Accessibility the cards already meet, keep it when you edit: every tap target at least 48dp (checkbox, "Learn more"; the checkout card body that holds "Learn more" has a 48dp minimum height so short coverage copy cannot shrink it), the checkbox is a real `CheckBox` with a content description and checked state, "Powered by Seel" at least 9sp (the checkout card uses a 9sp corner caption as in Figma, the cart card 10sp), and the body text carries an accessibility action named "Learn more" because TalkBack reads that text as one node.
 
@@ -153,12 +153,12 @@ Comes from the quote (ask Seel to change it, do not patch it in the app):
 | Source | Used for |
 |---|---|
 | `quote.price`, `quote.currency` | Every price shown, including the Checkout+ label. |
-| `extra_info.widget_title` | Product name in titles and button copy. |
+| `extra_info.widget_title` | Product name in titles, button copy and the info screen header. |
 | `extra_info.widget_disclaimer` | Disclaimer line in the bag card header. |
 | `extra_info.display_widget_text` | Benefit rows in the bag card. Each entry is `"Title\nCaption"`, split on the first newline. |
 | `extra_info.coverage_details_text` | Entry 0 is the checkout card body. Entries from index 1 are the info screen's covered rows, each `"Title\nCaption"` split on the first newline; malformed entries are skipped and, with no valid row, the info screen shows its code fallback. |
 
-Torrid owns: colours, fonts, corner radii, layout, spacing, icons, the info screen's two tiles, wordmark, tagline and fallback covered rows, button copy templates, the eligibility rule and its message, and navigation.
+Torrid owns: colours, fonts, corner radii, layout, spacing, icons, the info screen's two tiles, TORRID wordmark text, tagline and fallback covered rows, button copy templates, the eligibility rule and its message, and navigation.
 
 ## 8. Do not
 
