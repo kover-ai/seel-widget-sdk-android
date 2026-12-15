@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.seel.widget.ui.SeelCheckoutPlusView
 import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.layout.WFPWidgetLayoutProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,8 +106,7 @@ class TorridScreensTest {
         val server = quoteHost().server
         var show by mutableStateOf(true)
         rule.setContent {
-            val provider = remember { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) }
-            if (show) TorridCard(state, provider)
+            if (show) TorridCard(state, { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX) })
         }
         awaitMain { server.requestCount == 1 }
         val released = wfpViews().single()
@@ -167,7 +167,7 @@ class TorridScreensTest {
     @Test
     fun learnMoreOnTheReviewCardOpensTheInfoCard() {
         val state = shipOnly().also { it.setOptedIn(true) }
-        rule.setContent { TorridReviewCard(state, TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY)) }
+        rule.setContent { TorridReviewCard(state, { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.READ_ONLY) }) }
         rule.waitForIdle()
         rule.onNode(isDialog()).assertDoesNotExist()
 
@@ -205,4 +205,19 @@ class TorridScreensTest {
     }
 
     private fun wfpViews() = rule.activity.window.decorView.all<SeelWFPView>()
+
+    @Test
+    fun eachCardGetsItsOwnProviderInstance() {
+        val state = shipOnly()
+        val made = mutableListOf<WFPWidgetLayoutProvider>()
+        val factory = { TorridCheckoutCardLayout(TorridCheckoutCardLayout.Mode.CHECKBOX).also { made += it } }
+        rule.setContent {
+            TorridCard(state, factory)
+            TorridCard(state, factory)
+            TorridReviewCard(state, factory)
+        }
+        rule.waitForIdle()
+        assertEquals(3, made.size)
+        assertEquals(3, made.toSet().size)
+    }
 }

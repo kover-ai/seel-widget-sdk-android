@@ -87,13 +87,14 @@ fun TorridCheckoutScreen(
 }
 
 @Composable
-fun TorridCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
+fun TorridCard(state: TorridBagState, newProvider: () -> WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
     val request = remember { TorridFixtures.request() }
     val infoLayout = remember { TorridInfoLayout() }
     AndroidView(
         factory = { context ->
             SeelWFPView(context).apply {
-                setLayoutProvider(provider)
+                // A released view can still run refreshLayout() when a late quote lands, so it must not share its provider.
+                setLayoutProvider(newProvider())
                 setInfoLayoutProvider(infoLayout)
                 bindTo(state)
                 setup(request, null)
@@ -119,8 +120,9 @@ private tailrec fun Context.activity(): Activity? = when (this) {
 // Read-only cards render the holder's quote instead of hosting a SeelWFPView: a second view would request its
 // own quote and both responses would race into the same holder.
 @Composable
-fun TorridReviewCard(state: TorridBagState, provider: WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
+fun TorridReviewCard(state: TorridBagState, newProvider: () -> WFPWidgetLayoutProvider, modifier: Modifier = Modifier) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
+    val provider = remember { newProvider() }
     ProviderCard(provider, state.quote, state.optedIn, modifier, onInfoTapped = { showInfo = true })
     if (showInfo) TorridInfoDialog(state) { showInfo = false }
 }
