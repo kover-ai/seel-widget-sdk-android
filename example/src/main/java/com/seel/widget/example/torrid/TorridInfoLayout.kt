@@ -22,7 +22,8 @@ import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import com.seel.widget.ui.layout.WFPInfoLayoutProvider
 
 // Set on the Torrid card only, so the SDK's default full-screen info page stays as it is for every other brand.
-// The coverage copy follows the Torrid design and is not read from the quote, so Torrid edits it here.
+// Covered rows are server-driven from extra_info.coverage_details_text with a code fallback; the tiles, wordmark,
+// tagline and icons are code-owned.
 class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPInfoLayoutProvider {
 
     override fun buildLayout(activity: Activity, quoteResponse: QuotesResponse?, actions: WFPInfoLayoutActions) {
@@ -47,7 +48,7 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
             clipToOutline = true
         }
         val header = header(context, quote, actions)
-        val body = body(context, actions)
+        val body = body(context, quote)
         val footer = footer(context, actions)
         card.addView(header)
         card.addView(body)
@@ -115,7 +116,7 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
         }
     }
 
-    private fun body(context: Context, actions: WFPInfoLayoutActions): MaxHeightScrollView {
+    private fun body(context: Context, quote: QuotesResponse?): MaxHeightScrollView {
         val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
         val match = ViewGroup.LayoutParams.MATCH_PARENT
         val heading = TorridCardParts.textView(context, 18f, Typeface.DEFAULT_BOLD, theme.textPrimary).apply {
@@ -125,8 +126,8 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(heading, LinearLayout.LayoutParams(match, wrap))
-            COVERED.forEach { (icon, title, text) ->
-                addView(coveredRow(context, icon, title, text), LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 18) })
+            TorridCoveredRows.from(quote).forEach { row ->
+                addView(coveredRow(context, row.icon, row.title, row.text), LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(context, 18) })
             }
             addView(
                 LinearLayout(context).apply {
@@ -255,19 +256,45 @@ class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPI
         const val DEFAULT_TITLE = "Worry-Free Purchase®"
         const val TAGLINE = "We've got you covered for complete peace of mind."
 
-        val COVERED = listOf(
-            Triple(R.drawable.ic_torrid_defective, "Defective", "Product damaged during shipping or delivery."),
-            Triple(R.drawable.ic_torrid_not_delivered, "Not delivered", "The package was lost or never arrived."),
-            Triple(R.drawable.ic_torrid_delayed, "Significantly delayed", "Shipment is significantly delayed beyond the promised delivery date."),
-            Triple(R.drawable.ic_torrid_shipping, "Free return shipping", "Get your return shipping cost covered."),
-            Triple(
-                R.drawable.ic_torrid_calendar, "Extended returns",
-                "Enjoy an extra 30 days to return your items. Returns after the standard 60-day return window must be shipped back and cannot be returned in-store.",
-            ),
-        )
         val TILES = listOf(
             Triple(R.drawable.ic_torrid_instant, "Instant resolution", "Quick resolution in just a few clicks."),
             Triple(R.drawable.ic_torrid_support, "24/7 support", "Get help anytime with fast response."),
         )
+    }
+}
+
+internal object TorridCoveredRows {
+    data class Row(@DrawableRes val icon: Int, val title: String, val text: String)
+
+    private val POSITIONAL_ICONS = listOf(
+        R.drawable.ic_torrid_defective,
+        R.drawable.ic_torrid_not_delivered,
+        R.drawable.ic_torrid_delayed,
+        R.drawable.ic_torrid_shipping,
+        R.drawable.ic_torrid_calendar,
+    )
+    private val GENERIC_ICON = R.drawable.ic_torrid_checkmark
+
+    val FALLBACK = listOf(
+        Row(POSITIONAL_ICONS[0], "Defective", "Product damaged during shipping or delivery."),
+        Row(POSITIONAL_ICONS[1], "Not delivered", "The package was lost or never arrived."),
+        Row(POSITIONAL_ICONS[2], "Significantly delayed", "Shipment is significantly delayed beyond the promised delivery date."),
+        Row(POSITIONAL_ICONS[3], "Free return shipping", "Get your return shipping cost covered."),
+        Row(
+            POSITIONAL_ICONS[4], "Extended returns",
+            "Enjoy an extra 30 days to return your items. Returns after the standard 60-day return window must be shipped back and cannot be returned in-store.",
+        ),
+    )
+
+    // Entry 0 is already the checkout card body, so the info screen starts at 1 to avoid showing it twice.
+    fun from(quote: QuotesResponse?): List<Row> {
+        val entries = quote?.extraInfo?.coverageDetailsText.orEmpty().drop(1)
+        val parsed = entries.mapNotNull { entry ->
+            val title = entry.substringBefore('\n').trim()
+            val caption = entry.substringAfter('\n', "").trim()
+            if (title.isEmpty() || caption.isEmpty()) null else title to caption
+        }
+        if (parsed.isEmpty()) return FALLBACK
+        return parsed.mapIndexed { i, (title, caption) -> Row(POSITIONAL_ICONS.getOrElse(i) { GENERIC_ICON }, title, caption) }
     }
 }

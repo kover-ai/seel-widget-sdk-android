@@ -7,6 +7,9 @@ import android.widget.ImageView
 import android.widget.ScrollView
 import androidx.test.core.app.ApplicationProvider
 import com.seel.widget.ui.layout.WFPInfoLayoutActions
+import com.google.gson.Gson
+import com.seel.widget.example.R
+import com.seel.widget.models.QuotesResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -94,5 +97,64 @@ class TorridInfoLayoutTest {
             "Defective", "Not delivered", "Significantly delayed", "Free return shipping", "Extended returns",
             "Instant resolution", "24/7 support", "Powered by Seel",
         ).forEach { assertTrue("missing $it in $texts", it in texts) }
+    }
+
+    private fun quoteWith(coverage: List<String>?): QuotesResponse {
+        val json = Gson().toJson(mapOf(
+            "quote_id" to "q", "type" to "seel-wfp", "price" to 1.98, "currency" to "USD", "status" to "accepted",
+            "extra_info" to if (coverage == null) emptyMap<String, Any>() else mapOf("widget_title" to "Worry-Free Purchase®", "coverage_details_text" to coverage),
+        ))
+        return Gson().fromJson(json, QuotesResponse::class.java)
+    }
+
+    private val body = "Covers shipping mishaps."
+
+    @Test
+    fun serverRowsStartAtIndexOneAndIndexZeroIsNeverReused() {
+        val rows = TorridCoveredRows.from(quoteWith(listOf(body, "A\nB", " C \n D ")))
+        assertEquals(listOf("A" to "B", "C" to "D"), rows.map { it.title to it.text })
+        assertEquals(listOf(R.drawable.ic_torrid_defective, R.drawable.ic_torrid_not_delivered), rows.map { it.icon })
+    }
+
+    @Test
+    fun noUsableServerRowsFallBackToTheCodeCopy() {
+        listOf(
+            null,
+            emptyList(),
+            listOf(body),
+            listOf(body, "no newline"),
+            listOf(body, "Title\n   "),
+            listOf(body, "\nCaption only"),
+            listOf(body, "", "  \n  "),
+        ).forEach { assertEquals("for $it", TorridCoveredRows.FALLBACK, TorridCoveredRows.from(quoteWith(it))) }
+        assertEquals(TorridCoveredRows.FALLBACK, TorridCoveredRows.from(null))
+        assertEquals(TorridCoveredRows.FALLBACK, TorridCoveredRows.from(TorridFixtures.quote()))
+    }
+
+    @Test
+    fun malformedEntriesAreSkippedAndTheRestKeepTheirPositionalIcons() {
+        val rows = TorridCoveredRows.from(quoteWith(listOf(body, "bad", "A\nB", "", "C\nD")))
+        assertEquals(listOf("A", "C"), rows.map { it.title })
+        assertEquals(listOf(R.drawable.ic_torrid_defective, R.drawable.ic_torrid_not_delivered), rows.map { it.icon })
+    }
+
+    @Test
+    fun rowsBeyondTheFiveCodeIconsGetTheGenericIcon() {
+        val entries = listOf(body) + (1..7).map { "T$it\nC$it" }
+        val rows = TorridCoveredRows.from(quoteWith(entries))
+        assertEquals(7, rows.size)
+        assertEquals(R.drawable.ic_torrid_calendar, rows[4].icon)
+        assertEquals(listOf(R.drawable.ic_torrid_checkmark, R.drawable.ic_torrid_checkmark), rows.drop(5).map { it.icon })
+    }
+
+    @Test
+    fun builtViewShowsServerRowsInsteadOfTheFallbackCopy() {
+        val quote = quoteWith(listOf(body, "Server one\nCaption one", "Server two\nCaption two"))
+        val texts = (TorridInfoLayout().build(context, quote, actions).laidOutAt360dp()).texts()
+        listOf("Server one", "Caption one", "Server two", "Caption two", "Instant resolution", "24/7 support").forEach {
+            assertTrue("missing $it in $texts", it in texts)
+        }
+        assertTrue("fallback leaked: $texts", "Defective" !in texts && "Extended returns" !in texts)
+        assertTrue("index 0 shown twice: $texts", body !in texts)
     }
 }
