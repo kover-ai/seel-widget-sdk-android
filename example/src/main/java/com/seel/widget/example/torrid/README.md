@@ -159,12 +159,16 @@ Comes from the quote (ask Seel to change it, do not patch it in the app):
 | `extra_info.coverage_details_text` (icons) | Server rows get icons by position: defective, not delivered, delayed, shipping, calendar, then a checkmark for every row after the fifth. Config must keep the rows in that order. |
 | `extra_info.coverage_details_text` | Entry 0 is the checkout card body. Entries from index 1 are the info screen's covered rows, each `"Title\nCaption"` split on the first newline; malformed entries are skipped and, with no valid row, the info screen shows its code fallback. |
 
+Convention for `coverage_details_text`: entry 0 is the checkout card body and entries 1 and up are `"Title\nCaption"` rows. The other SDK layouts (default, EBTH) render every entry as a coverage item, and today's real quotes carry short coverage phrases with no newline (for example "Lost in-transit"), so Torrid's server config must follow this convention before server rows show; until then the info screen shows its code fallback.
+
+UI labels are code, not server-driven: "What's covered", "Privacy Policy", "Terms of Service", "Learn more" and "Powered by Seel".
+
 Torrid owns: colours, fonts, corner radii, layout, spacing, icons, the info screen's two tiles, TORRID wordmark text, tagline and fallback covered rows, button copy templates, the eligibility rule and its message, and navigation.
 
 ## 8. Do not
 
 - Hardcode prices, totals or price labels. Format the quote's price with `FormatMoney` and let the copy templates fill `{price}`, `{subtotal}` and `{total}`.
-- Hardcode figures ($6.00, 90 days, the eligibility sentence) in the cards: card copy comes from `extra_info`. The info screen's covered rows are the one exception, a code fallback shown only when `coverage_details_text` has no valid entries from index 1; the fixture's figures are placeholders.
+- Hardcode figures ($6.00, 90 days, the eligibility sentence) in the cards: card copy comes from `extra_info`. The info screen's covered rows are the only policy copy kept in code, a fallback shown only when `coverage_details_text` has no valid entries from index 1; the fixture's figures are placeholders.
 - Keep a second opted-in flag next to `TorridBagState.optedIn`.
 - Call `SeelWFPView.setCornerRadius` while these layouts are in use. It replaces the card background and drops the fill and border; set the radius with `setCardCornerRadiusDp` in the theme instead.
 - Show Checkout+ when the quote is not usable. The holder's `price` is null unless the quote is accepted, has a finite price and is not loading, and the cards hide any other quote through the same `TorridCardParts.isUsable` rule (the cart card shows a spinner while loading with no quote yet). The checkout checkbox is disabled while a quote loads or when there is no usable one, because the SDK refuses an opt-in then.
