@@ -117,6 +117,12 @@ class TorridInfoLayoutTest {
     }
 
     @Test
+    fun aWellFormedIndexZeroEntryIsNeverShownAsARow() {
+        val rows = TorridCoveredRows.from(quoteWith(listOf("Zero\nZcap", "A\nB")))
+        assertEquals(listOf("A" to "B"), rows.map { it.title to it.text })
+    }
+
+    @Test
     fun noUsableServerRowsFallBackToTheCodeCopy() {
         listOf(
             null,

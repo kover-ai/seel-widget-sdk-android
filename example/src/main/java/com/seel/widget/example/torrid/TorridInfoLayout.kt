@@ -22,8 +22,6 @@ import com.seel.widget.ui.layout.WFPInfoLayoutActions
 import com.seel.widget.ui.layout.WFPInfoLayoutProvider
 
 // Set on the Torrid card only, so the SDK's default full-screen info page stays as it is for every other brand.
-// Covered rows are server-driven from extra_info.coverage_details_text with a code fallback, and the header title
-// from extra_info.widget_title; the tiles, TORRID wordmark text, tagline and icons are code-owned.
 class TorridInfoLayout(private val theme: SeelTheme = TorridTheme.make()) : WFPInfoLayoutProvider {
 
     override fun buildLayout(activity: Activity, quoteResponse: QuotesResponse?, actions: WFPInfoLayoutActions) {
