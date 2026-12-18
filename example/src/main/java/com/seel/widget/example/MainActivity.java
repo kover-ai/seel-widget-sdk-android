@@ -162,6 +162,15 @@ public class MainActivity extends Activity {
         freeReturnParams.topMargin = dp(12);
         debugContainer.addView(freeReturnBtn, freeReturnParams);
 
+        // Row 4: Torrid template screens
+        Button torridBtn = buildDebugButton("Torrid template");
+        torridBtn.setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, com.seel.widget.example.torrid.TorridTemplateActivity.class)));
+        LinearLayout.LayoutParams torridParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        torridParams.topMargin = dp(12);
+        debugContainer.addView(torridBtn, torridParams);
+
         // Loading indicator (centered)
         loadingIndicator = new ProgressBar(this);
         loadingIndicator.setVisibility(View.GONE);

@@ -18,6 +18,11 @@ import com.seel.widget.models.QuotesResponse
 import com.seel.widget.network.NetworkError
 import com.seel.widget.network.SeelApiClient
 import com.seel.widget.ui.SeelSwitch
+import com.seel.widget.ui.SeelWFPInfoActivity
+import com.seel.widget.ui.SeelWFPView
+import com.seel.widget.ui.layout.WFPWidgetLayoutActions
+import com.seel.widget.ui.layout.WFPWidgetLayoutData
+import com.seel.widget.ui.layout.WFPWidgetLayoutProvider
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -25,6 +30,8 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -283,6 +290,72 @@ class SeelWFPWidgetTest {
     }
 
     @Test
+    fun infoScreenOptInSurvivesRotationWhileItIsOpen() {
+        val restoration = StateRestorationTester(rule)
+        var optedIn: Boolean? = null
+        var loaded = false
+        restoration.setContent {
+            var saved by rememberSaveable { mutableStateOf(false) }
+            optedIn = saved
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = saved,
+                onOptedInChange = { saved = it },
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        val view = findSeelView(rule.activity.window.decorView) ?: error("no SeelWFPView in the hierarchy")
+        rule.runOnUiThread {
+            SeelWFPView::class.java.getDeclaredMethod("displayInfo").apply { isAccessible = true }.invoke(view)
+        }
+
+        // Robolectric has no real recreation, so the flag the release hook reads is set by hand.
+        org.robolectric.util.ReflectionHelpers.setField(rule.activity, "mChangingConfigurations", true)
+        loaded = false
+        restoration.emulateSavedInstanceStateRestore()
+        awaitUntil { loaded }
+        assertEquals(false, optedIn)
+
+        val listener = SeelWFPInfoActivity::class.java.getDeclaredField("staticOptedInClickListener")
+            .apply { isAccessible = true }.get(null) as SeelWFPInfoActivity.OptedInClickListener
+        rule.runOnUiThread { listener.onOptedInClicked() }
+
+        awaitUntil { optedIn == true }
+        assertTrue("the recreated toggle must show the choice made on the info screen", toggle().isOn)
+    }
+
+    @Test
+    fun aLateQuoteResultOnAReleasedViewDoesNotChangeTheChoice() {
+        val restoration = StateRestorationTester(rule)
+        var optedIn: Boolean? = null
+        var loaded = false
+        restoration.setContent {
+            var saved by rememberSaveable { mutableStateOf(false) }
+            optedIn = saved
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = saved,
+                onOptedInChange = { saved = it },
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        val view = findSeelView(rule.activity.window.decorView) ?: error("no SeelWFPView in the hierarchy")
+        org.robolectric.util.ReflectionHelpers.setField(rule.activity, "mChangingConfigurations", true)
+        loaded = false
+        restoration.emulateSavedInstanceStateRestore()
+        awaitUntil { loaded }
+
+        val callback = SeelWFPView::class.java.getDeclaredField("optedInCallback")
+            .apply { isAccessible = true }.get(view) as SeelWFPView.WFPOptedInCallback
+        rule.runOnUiThread { callback.onOptedIn(true, QuotesResponse()) }
+        pumpFor(300)
+
+        assertEquals(false, optedIn)
+    }
+
+    @Test
     fun refreshKeyRetriesSameQuoteAfterError() {
         failQuotes = true
         var attempt by mutableStateOf(0)
@@ -416,8 +489,97 @@ class SeelWFPWidgetTest {
         setType("seel-wfp")
     }
 
+    @Test
+    fun layoutProviderIsAppliedAndNotRebuiltAcrossRecompositions() {
+        val spy = SpyProvider()
+        var recompositions by mutableStateOf(0)
+        var loaded = false
+        rule.setContent {
+            recompositions.let { }
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = true,
+                onOptedInChange = {},
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+                layoutProvider = spy,
+            )
+        }
+        awaitUntil { loaded }
+        assertEquals(1, spy.builds)
+        assertTrue(spy.updates > 0)
+        assertNull("the built-in toggle must be replaced", findView(rule.activity.window.decorView))
+
+        recompositions++
+        rule.waitForIdle()
+        drainMain()
+
+        assertEquals(1, spy.builds)
+    }
+
+    @Test
+    fun aTrailingLambdaIsTheUpdateBlockAndRunsWithTheProviderApplied() {
+        val spy = SpyProvider()
+        var updatedWith: SeelWFPView? = null
+        var buildsSeenByUpdate = -1
+        rule.setContent {
+            SeelWFPWidget(quoteFor("cart_1"), optedIn = true, onOptedInChange = {}, layoutProvider = spy) { view ->
+                updatedWith = view
+                buildsSeenByUpdate = spy.builds
+            }
+        }
+        rule.waitForIdle()
+
+        assertTrue(updatedWith != null)
+        assertEquals(1, buildsSeenByUpdate)
+    }
+
+    @Test
+    fun omittedLayoutProviderDoesNotRebuildOnRecomposition() {
+        var recompositions by mutableStateOf(0)
+        var loaded = false
+        rule.setContent {
+            recompositions.let { }
+            SeelWFPWidget(
+                quote = quoteFor("cart_1"),
+                optedIn = true,
+                onOptedInChange = {},
+                onCoverageChange = { _, quote -> loaded = loaded || quote != null },
+            )
+        }
+        awaitUntil { loaded }
+        val before = toggle()
+
+        recompositions++
+        rule.waitForIdle()
+        drainMain()
+
+        assertSame(before, toggle())
+    }
+
+    private class SpyProvider : WFPWidgetLayoutProvider {
+        var builds = 0
+        var updates = 0
+
+        override fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions) {
+            builds++
+            container.addView(View(container.context))
+        }
+
+        override fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData) {
+            updates++
+        }
+    }
+
     private fun toggle(): SeelSwitch =
         findView(rule.activity.window.decorView) ?: error("no SeelSwitch in the hierarchy")
+
+    private fun findSeelView(view: View): SeelWFPView? {
+        if (view is SeelWFPView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) findSeelView(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
 
     private fun findView(view: View): SeelSwitch? {
         if (view is SeelSwitch) return view

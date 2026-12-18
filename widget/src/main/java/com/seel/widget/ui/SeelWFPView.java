@@ -18,7 +18,10 @@ import com.seel.widget.models.UserConfigRequest;
 import com.seel.widget.network.SeelApiClient;
 import com.seel.widget.network.SeelApiClient.SeelApiCallback;
 import com.seel.widget.network.NetworkError;
+import androidx.annotation.Nullable;
+
 import com.seel.widget.ui.layout.ToggleStyle;
+import com.seel.widget.ui.layout.WFPInfoLayoutProvider;
 import com.seel.widget.ui.layout.WFPWidgetLayoutActions;
 import com.seel.widget.ui.layout.WFPWidgetLayoutData;
 import com.seel.widget.ui.layout.WFPWidgetLayoutFactory;
@@ -80,6 +83,8 @@ public class SeelWFPView extends LinearLayout {
     private boolean loading = false;
     private boolean toggleIsOn = true;
     private WFPWidgetLayoutProvider layoutProvider;
+    private WFPWidgetLayoutProvider customLayoutProvider;
+    private WFPInfoLayoutProvider customInfoLayoutProvider;
     private int latestRequestToken = 0;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -104,21 +109,41 @@ public class SeelWFPView extends LinearLayout {
     }
 
     private void buildDefaultLayout() {
-        rebuildLayout(null);
+        rebuildLayout(null, false);
     }
 
     /**
      * Tear down existing layout and rebuild with the correct provider for the given brandType.
      */
-    private void rebuildLayout(String brandType) {
+    private void rebuildLayout(String brandType, boolean resetContainer) {
+        installLayoutProvider(WFPWidgetLayoutFactory.provider(brandType), resetContainer);
+    }
+
+    // Only a swap to or from a custom provider resets: built-in swaps (the first quote's type, default to EBTH)
+    // must keep a click listener or clipToPadding the host set on this view, as released versions did.
+    private void installLayoutProvider(WFPWidgetLayoutProvider provider, boolean resetContainer) {
         removeAllViews();
-        layoutProvider = WFPWidgetLayoutFactory.provider(brandType);
+        if (resetContainer) resetContainer();
+        layoutProvider = provider;
         layoutProvider.buildLayout(this, new WFPWidgetLayoutActions(
                 this::displayInfo,
                 this::statusChanged,
                 this::showDisabledTooltip
         ));
         refreshLayout();
+    }
+
+    // Providers style this view itself (visibility, padding, background, alpha, a click listener), so whatever
+    // the previous provider set would otherwise carry over into the next one.
+    private void resetContainer() {
+        setVisibility(VISIBLE);
+        setPadding(0, 0, 0, 0);
+        setBackground(null);
+        setAlpha(1f);
+        setClipToPadding(true);
+        // setOnClickListener marks the view clickable even for null, so clickable is cleared after it.
+        setOnClickListener(null);
+        setClickable(false);
     }
 
     private void refreshLayout() {
@@ -185,6 +210,28 @@ public class SeelWFPView extends LinearLayout {
         refreshLayout();
     }
 
+    /**
+     * Experimental: replaces the built-in widget layout. The same instance is ignored so a
+     * Compose host can pass it on every recomposition.
+     */
+    public void setLayoutProvider(@Nullable WFPWidgetLayoutProvider provider) {
+        if (provider == customLayoutProvider) return;
+        customLayoutProvider = provider;
+        if (provider != null) {
+            installLayoutProvider(provider, true);
+        } else {
+            rebuildLayout(quoteResponse != null ? quoteResponse.getType() : null, true);
+        }
+    }
+
+    /**
+     * Replaces the built-in info screen layout with the host's own (experimental).
+     * Takes effect the next time the info screen opens.
+     */
+    public void setInfoLayoutProvider(@Nullable WFPInfoLayoutProvider provider) {
+        this.customInfoLayoutProvider = provider;
+    }
+
     public void setOptedInCallback(WFPOptedInCallback callback) {
         this.optedInCallback = callback;
     }
@@ -231,6 +278,8 @@ public class SeelWFPView extends LinearLayout {
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         }
 
+        // Always written, even when null, so another view's provider cannot leak into this info screen.
+        SeelWFPInfoActivity.setStaticInfoLayoutProvider(customInfoLayoutProvider);
         SeelWFPInfoActivity.setStaticCallbacks(
                 () -> {
                     updateLocalOptedIn(true);
@@ -319,8 +368,9 @@ public class SeelWFPView extends LinearLayout {
                     String previousType = quoteResponse != null ? quoteResponse.getType() : null;
                     quoteResponse = response;
 
-                    if (!java.util.Objects.equals(response.getType(), previousType)) {
-                        rebuildLayout(response.getType());
+                    if (customLayoutProvider == null
+                            && !java.util.Objects.equals(response.getType(), previousType)) {
+                        rebuildLayout(response.getType(), false);
                     } else {
                         refreshLayout();
                     }

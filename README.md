@@ -317,6 +317,29 @@ Each brand can customize three UI surfaces independently:
 - **Info Modal** (`WFPInfoLayoutProvider`) — the detail/opt-in modal
 - **PDP Banner** (`PDPBannerLayoutProvider`) — the product page banner
 
+## Custom layouts (experimental)
+
+Replace the built-in widget or info screen with your own layout. Both APIs are experimental and may change.
+
+```kotlin
+val provider = object : WFPWidgetLayoutProvider {
+    override fun buildLayout(container: ViewGroup, actions: WFPWidgetLayoutActions) {
+        // add your views; call actions.onInfoTapped / onToggleChanged from them
+    }
+
+    override fun updateLayout(container: ViewGroup, data: WFPWidgetLayoutData) {
+        // render data.quoteResponse, data.loading, data.toggleIsOn
+    }
+}
+
+seelWFPView.setLayoutProvider(provider)          // pass null to restore the built-in layout
+seelWFPView.setInfoLayoutProvider(infoProvider)  // used the next time the info screen opens
+```
+
+- A custom widget layout stays in place when a quote of a different type arrives.
+- Setting the same provider instance again does nothing, so it is safe to call on every update.
+- In Compose, `remember` the provider and pass it as `layoutProvider` / `infoLayoutProvider` to `SeelWFPWidget`.
+
 ## Dependencies
 
 Minimum versions. They are plain Gradle requirements, so an app on newer versions of any of these resolves its own.
@@ -338,6 +361,49 @@ See the `example` module for a complete implementation. The example demonstrates
 - Default brand: full test controls (error toggle, accepted toggle, product count, etc.)
 - PDP Banner with custom padding and corner radius
 - Opted-in state caching and display
+
+## Theme (experimental)
+
+`SeelTheme` holds the default look of the Seel widgets (colours, fonts, corner radii). It is immutable; copy it with `toBuilder()` to brand it. The API is experimental and may change.
+
+```java
+SeelTheme branded = SeelTheme.defaultTheme().toBuilder()
+        .setAccent(0xFFE4002B)
+        .setCardCornerRadiusDp(12f)
+        .build();
+```
+
+Default text and background pairs meet WCAG 4.5:1; keep that when overriding colours.
+
+Checkout+ button text comes from `SeelCheckoutPlusCopy` templates on the theme (`setCheckoutPlusCopy`), with placeholders `{price}`, `{subtotal}`, `{total}` and `{name}` filled from a `SeelCheckoutPlusState` (experimental).
+
+```java
+SeelCheckoutPlusCopy copy = new SeelCheckoutPlusCopy.Builder()
+        .setPrimaryTitle("CHECKOUT+ | {total}")
+        .setPrimarySubtitle("{subtotal} + {price} {name}")
+        .build();
+```
+
+## Checkout+ view (experimental)
+
+`SeelCheckoutPlusView` (and the Compose `SeelCheckoutPlus`) draws a Checkout+ button above a plain Checkout button from a `SeelCheckoutPlusState`. The host owns the state, including `optedIn`; the view only reflects it and reports taps. A disabled Checkout+ ignores taps. The API is experimental and may change.
+
+```kotlin
+SeelCheckoutPlus(
+    state = SeelCheckoutPlusState.Builder().setSubtotal(100.0).setQuotePrice(2.5).build(),
+    onCheckoutPlus = { startCheckoutWithSeel() },
+    onCheckout = { startCheckout() },
+    theme = branded,
+)
+```
+
+```java
+SeelCheckoutPlusView view = new SeelCheckoutPlusView(context);
+view.setTheme(branded);
+view.setState(state);
+view.setOnCheckoutPlusClickListener(() -> startCheckoutWithSeel());
+view.setOnCheckoutClickListener(() -> startCheckout());
+```
 
 ## Changelog
 
