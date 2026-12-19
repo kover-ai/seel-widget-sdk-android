@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Version 1.2.0
 - Security: bump Retrofit and converter-gson to 2.12.0 so gson resolves to 2.13.1 (was 2.8.5, CVE-2022-25647)
 - **Breaking (behaviour):** `SeelClient.loadConfiguration` no longer restores the API key. Security: API key is kept in memory only; it is no longer saved to SharedPreferences, and a key saved by earlier versions is deleted on `configure` / `loadConfiguration`. Call `configure` on every app start
 - Security: `X-Seel-Api-Key` is redacted from DEVELOPMENT HTTP logs
