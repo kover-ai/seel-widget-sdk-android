@@ -62,6 +62,7 @@ public class Constants {
     // Error Messages
     public static final String ERROR_CONTEXT_NULL = "Context cannot be null";
     public static final String ERROR_API_KEY_NULL = "API key cannot be null or empty";
+    public static final String ERROR_HOST_PROVIDER_NULL = "Host provider cannot be null";
     public static final String ERROR_ENDPOINT_NULL = "Endpoint cannot be null or empty";
     public static final String ERROR_REQUEST_NULL = "Request cannot be null";
     public static final String ERROR_NOT_CONFIGURED = "SDK not configured";

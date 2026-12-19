@@ -74,6 +74,8 @@ SeelWidgetSDK.getInstance().configure(
 );
 ```
 
+> Key `configure` is deprecated. See [Server-side provider (recommended)](#server-side-provider-recommended) to keep the key off the device.
+
 ### 2. Add WFP Widget
 
 ```java
@@ -196,8 +198,10 @@ SeelWidgetSDK.getInstance().createEvents(event, new SeelApiCallback<EventsRespon
 
 | Method | Description |
 |--------|-------------|
-| `configure(Context, String apiKey, SeelEnvironment)` | Initialize SDK |
-| `getApiKey()` | Get current API key |
+| `configure(Context, SeelHostProvider, SeelEnvironment)` | Initialize SDK with a host provider (recommended, see Server-side provider) |
+| `configure(Context, SeelHostProvider)` | Same, with the PRODUCTION environment |
+| `configure(Context, String apiKey, SeelEnvironment)` | Deprecated: initialize SDK with the API key in the app |
+| `getApiKey()` | Current API key, null in provider mode |
 | `getEnvironment()` | Get current environment |
 | `isConfigured()` | Check if SDK is configured |
 | `createEvents(EventsRequest, SeelApiCallback)` | Send tracking event |
@@ -416,3 +420,114 @@ Please refer to the LICENSE file for detailed information.
 ## Support
 
 For questions or suggestions, please contact the Seel technical support team.
+
+## Server-side provider (recommended)
+
+An API key shipped in an app can be extracted by anyone who has the app. In provider mode the SDK never sees the Seel API key: it hands each Seel call to a provider you write, your provider sends it to your own backend, and your backend talks to Seel.
+
+### 1. App: write a provider
+
+```java
+import androidx.annotation.NonNull;
+
+import com.seel.widget.network.SeelHostCallback;
+import com.seel.widget.network.SeelHostProvider;
+import com.seel.widget.network.SeelHostRequest;
+
+import java.io.IOException;
+import java.util.Locale;
+
+import okhttp3.*;
+import org.json.JSONObject;
+
+public class MySeelProvider implements SeelHostProvider {
+    private static final MediaType JSON = MediaType.get("application/json");
+    private final OkHttpClient client = new OkHttpClient();
+
+    @Override
+    public void send(@NonNull SeelHostRequest request, @NonNull SeelHostCallback callback) {
+        try {
+            JSONObject envelope = new JSONObject()
+                .put("operation", request.getOperation().name().toLowerCase(Locale.ROOT))
+                .put("path", request.getPath())
+                .put("body", request.getBody())
+                .put("apiVersion", request.getApiVersion());
+
+            Request httpRequest = new Request.Builder()
+                .url("https://api.your-app.example/seel")
+                // Your own session or auth header goes here.
+                .post(RequestBody.create(envelope.toString(), JSON))
+                .build();
+
+            // enqueue runs on OkHttp's own threads, so send returns at once.
+            client.newCall(httpRequest).enqueue(new Callback() {
+                @Override public void onFailure(Call call, IOException e) {
+                    callback.onFailure(e);
+                }
+
+                @Override public void onResponse(Call call, Response response) {
+                    String text;
+                    try (ResponseBody body = response.body()) {
+                        text = body == null ? null : body.string();
+                    } catch (IOException e) {
+                        // OkHttp drops exceptions thrown from onResponse, so a failed body read must still answer the SDK.
+                        callback.onFailure(e);
+                        return;
+                    }
+                    // Seel's status and body exactly as your backend relayed them.
+                    callback.onResponse(response.code(), text);
+                }
+            });
+        } catch (Exception e) {
+            callback.onFailure(e);
+        }
+    }
+}
+
+// In Application.onCreate()
+SeelWidgetSDK.getInstance().configure(
+    this,
+    new MySeelProvider(),
+    SeelEnvironment.PRODUCTION // or DEVELOPMENT
+);
+```
+
+Compose apps configure the same way, then use `SeelWFPWidget` as shown above. In Kotlin: `SeelWidgetSDK.getInstance().configure(this, MySeelProvider(), SeelEnvironment.PRODUCTION)`.
+
+Rules for `send`:
+
+- The SDK calls it on the main thread. It must return at once: start the network call and do not block, or Android throws `NetworkOnMainThreadException`.
+- The callback may be invoked from any thread, and exactly once.
+- Call `callback.onResponse(statusCode, body)` whenever your backend relayed an answer from Seel, including 4xx and 5xx. Call `callback.onFailure(error)` only when your backend or Seel could not be reached.
+
+What the SDK does with the answer:
+
+- Quotes: up to 3 attempts on `onFailure` or a 5xx status, within 10 seconds in total. 4xx and 2xx are final.
+- Events: sent once, and the call ends after 5 seconds. The answer must be JSON that parses to Seel's events response; relaying Seel's answer unchanged satisfies this.
+- User configs: retried like quotes. Any 2xx counts as success.
+- An exception thrown from `send`, or an answer that never arrives, is handled like a network failure in key mode.
+
+In provider mode `environment` does not pick the Seel host; your backend does. Point test builds at a backend that uses the Seel test hosts.
+
+### 2. Backend: forward to Seel
+
+Your endpoint receives `{ operation, path, body, apiVersion }` (`body` is the JSON text to forward) and must:
+
+1. Authenticate the caller with your own app auth.
+2. Allow only these paths, matching the operation, and reject everything else (never act as an open proxy): `quote` -> `/v1/ecommerce/quotes`, `event` -> `/v1/ecommerce/events`, `user_config` -> `/v1/ecommerce/user-configs/{user_id}`. The Android SDK sends all three. The SDK already percent-encodes `{user_id}` (RFC 3986 unreserved characters kept, everything else `%XX`, which is stricter than Retrofit's own encoding for characters such as `+`): match it as one path segment and append the path to the Seel host exactly as received. Never decode or re-encode it, or an id containing `%2F` or `%3F` could change the forwarded path or query.
+3. Pick the Seel host for the environment. Quotes and user configs go to `https://api.seel.com` (test: `https://api-test.seel.com`). Events go to `https://log.seel.com` (test: `https://log-test.seel.com`).
+4. POST the `body` unchanged with these headers:
+   - `Content-Type: application/json`
+   - `Accept: application/json`
+   - `X-Seel-Api-Key: <your key, read from server secrets>`
+   - `X-Seel-Api-Version: <apiVersion from the request>`
+
+   For `user_config`, first check that the user id in the path belongs to the signed-in session, or any caller could change another user's opt-out.
+5. Return Seel's HTTP status and body unchanged.
+6. Do not retry and do not reshape the response; the SDK treats the status and body exactly as it would from Seel directly.
+
+### `configure(..., apiKey, ...)` is deprecated
+
+Every `configure` overload that takes an API key still works and is kept for existing integrations, but it ships the key in the app. The last `configure` call wins: configuring a provider clears a stored key, and configuring a key clears a stored provider.
+
+The example app answers every call from a `FakeHostProvider`, so it runs with no backend. Set `USE_FAKE_PROVIDER` to `false` in `MainActivity` to use key mode instead.

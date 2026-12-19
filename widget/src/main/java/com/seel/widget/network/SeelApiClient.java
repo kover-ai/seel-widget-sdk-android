@@ -41,6 +41,16 @@ public class SeelApiClient {
     private static final String TAG = Constants.TAG_API_CLIENT;
     private static volatile SeelApiClient instance;
     private static final ReentrantLock lock = new ReentrantLock();
+    private static final String QUOTES_PATH = "/v1/ecommerce/quotes";
+    private static final String EVENTS_PATH = "/v1/ecommerce/events";
+    private static final String USER_CONFIG_PATH_PREFIX = "/v1/ecommerce/user-configs/";
+    private static final SeelApiCallback<Void> IGNORE_RESULT = new SeelApiCallback<Void>() {
+        @Override
+        public void onSuccess(Void response) {}
+
+        @Override
+        public void onError(NetworkError error, String message) {}
+    };
     
     private SeelApiService apiService;
     private SeelApiService logApiService;
@@ -186,7 +196,10 @@ public class SeelApiClient {
      * @param callback API callback
      */
     public void getQuotes(@NonNull QuotesRequest quote, @NonNull SeelApiCallback<QuotesResponse> callback) {
-        if (!isInitialized) {
+        // Read once: a configure during this call's retries must not switch where they go.
+        SeelHostProvider provider = SeelClient.getInstance().getHostProvider();
+        // Provider mode never touches Retrofit, so a failed Retrofit init must not block it.
+        if (provider == null && !isInitialized) {
             Log.e(TAG, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             return;
@@ -205,6 +218,16 @@ public class SeelApiClient {
         }
         
         SeelLogger.debug(TAG, "Getting quotes for cart: %s", quote.getCartID());
+
+        if (provider != null) {
+            String json = serialiseOrFail(quote, callback);
+            if (json == null) return;
+            SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.QUOTE, QUOTES_PATH,
+                    json, Constants.VERSION);
+            HostProviderCall.start(provider, hostRequest, QuotesResponse.class,
+                    Constants.MAX_RETRY_ATTEMPTS, callback);
+            return;
+        }
         
         Call<QuotesResponse> call = apiService.getQuotes(quote);
         call.enqueue(new Callback<QuotesResponse>() {
@@ -241,7 +264,8 @@ public class SeelApiClient {
      * @param callback API callback
      */
     public void createEvents(@NonNull EventsRequest eventsRequest, @NonNull SeelApiCallback<EventsResponse> callback) {
-        if (!isInitialized) {
+        SeelHostProvider provider = SeelClient.getInstance().getHostProvider();
+        if (provider == null && !isInitialized) {
             Log.e(TAG, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             postError(callback, NetworkError.CONFIGURATION_ERROR, Constants.ERROR_CLIENT_NOT_INITIALIZED);
             return;
@@ -265,7 +289,17 @@ public class SeelApiClient {
         }
 
         SeelLogger.debug(TAG, "Creating events");
-        
+
+        if (provider != null) {
+            String json = serialiseOrFail(eventsRequest, callback);
+            if (json == null) return;
+            SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.EVENT, EVENTS_PATH,
+                    json, Constants.VERSION);
+            // Events never retry: key-mode events have no app-level retry either.
+            HostProviderCall.start(provider, hostRequest, EventsResponse.class, 1, callback);
+            return;
+        }
+
         Call<EventsResponse> call = logApiService.createEvents(eventsRequest);
         call.enqueue(new Callback<EventsResponse>() {
             @Override
@@ -301,8 +335,24 @@ public class SeelApiClient {
      * @param request  UserConfigRequest body
      */
     public void postUserConfig(@NonNull String userID, @NonNull UserConfigRequest request) {
-        if (!isInitialized || !SeelClient.getInstance().isConfigured()) {
+        SeelHostProvider provider = SeelClient.getInstance().getHostProvider();
+        if ((provider == null && !isInitialized) || !SeelClient.getInstance().isConfigured()) {
             SeelLogger.debug(TAG, "postUserConfig skipped => client not ready");
+            return;
+        }
+
+        if (provider != null) {
+            // Retrofit rejects these @Path values, and unreserved encoding would leave a traversal segment.
+            if (".".equals(userID) || "..".equals(userID)) {
+                SeelLogger.debug(TAG, "postUserConfig skipped => invalid user id");
+                postError(IGNORE_RESULT, NetworkError.NETWORK_ERROR, "Network request failed");
+                return;
+            }
+            String json = serialiseOrFail(request, IGNORE_RESULT);
+            if (json == null) return;
+            SeelHostRequest hostRequest = new SeelHostRequest(SeelHostOperation.USER_CONFIG,
+                    USER_CONFIG_PATH_PREFIX + encodePathSegment(userID), json, Constants.VERSION);
+            HostProviderCall.start(provider, hostRequest, Void.class, Constants.MAX_RETRY_ATTEMPTS, IGNORE_RESULT);
             return;
         }
 
@@ -331,6 +381,36 @@ public class SeelApiClient {
                 }
             }
         });
+    }
+
+    // URLEncoder would turn a space into '+', which a path segment reads literally.
+    @VisibleForTesting
+    static String encodePathSegment(String value) {
+        StringBuilder out = new StringBuilder();
+        for (byte b : value.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+            int c = b & 0xFF;
+            boolean unreserved = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                    || c == '-' || c == '.' || c == '_' || c == '~';
+            if (unreserved) {
+                out.append((char) c);
+            } else {
+                out.append('%').append(Character.toUpperCase(Character.forDigit(c >> 4, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(c & 0xF, 16)));
+            }
+        }
+        return out.toString();
+    }
+
+    // Key mode's Retrofit converter failures land in onFailure; match that instead of throwing to the caller.
+    private static <T> String serialiseOrFail(Object body, SeelApiCallback<T> callback) {
+        try {
+            return HostProviderCall.toJson(body);
+        } catch (Throwable t) {
+            HostProviderCall.throwIfFatal(t);
+            SeelLogger.debug(TAG, "Request serialisation failed: %s", t.getMessage());
+            postError(callback, NetworkError.NETWORK_ERROR, "Network request failed");
+            return null;
+        }
     }
 
     private static <T> void postError(SeelApiCallback<T> callback, NetworkError error, String message) {
