@@ -24,7 +24,7 @@ Reference only (shows how the pieces connect; replace with your real screens):
 
 ## 2. Requirements
 
-- SDK: the first release after 1.1.0 that includes `SeelCheckoutPlusView` (Seel will confirm the version). 1.1.0 does not have it.
+- SDK: 1.2.0 or later (adds `SeelCheckoutPlusView`). 1.1.0 does not have it.
 - Artifacts: `com.seel.widgetsdk:seel-widget-sdk` (views, theme, layout providers, `SeelCheckoutPlusView`) and, because the template screens are Compose, `com.seel.widgetsdk:seel-widget-sdk-compose` (`SeelCheckoutPlus`). View-only apps skip the Compose artifact.
 - minSdk 24. Java 17.
 - Compose: the SDK's Compose artifact needs runtime and ui 1.5.4 or newer; the example also uses `compose.foundation` 1.5.4 and `activity-compose` 1.8.0. A newer Compose in your app is fine.

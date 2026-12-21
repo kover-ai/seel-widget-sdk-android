@@ -14,17 +14,17 @@ Add the following to your `build.gradle` file:
 
 ```gradle
 dependencies {
-    implementation 'com.seel.widgetsdk:seel-widget-sdk:1.1.0'
+    implementation 'com.seel.widgetsdk:seel-widget-sdk:1.2.0'
 }
 ```
 
 ### Jetpack Compose (optional)
 
-Compose apps add the wrapper artifact as well (published from the release after 1.1.0). View-only apps skip it and never pull Compose.
+Compose apps add the wrapper artifact as well (published from 1.2.0). View-only apps skip it and never pull Compose.
 
 ```gradle
 dependencies {
-    implementation 'com.seel.widgetsdk:seel-widget-sdk-compose:<version>'
+    implementation 'com.seel.widgetsdk:seel-widget-sdk-compose:1.2.0'
 }
 ```
 
